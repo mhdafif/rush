@@ -28,6 +28,7 @@ export default function App() {
             currentInput={engine.currentInput}
             currentIndex={engine.currentIndex}
             lockedInputs={engine.lockedInputs}
+            combo={engine.combo}
             handleKeyDown={engine.handleKeyDown}
             phase={engine.phase}
           />

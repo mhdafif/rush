@@ -25,6 +25,8 @@ export interface TestResult {
   mode: string;
   terminated?: boolean;
   keyErrors: Record<string, number>;
+  maxCombo: number;
+  wordsTyped: number;
 }
 
 interface UseTypingEngineOptions {
@@ -35,7 +37,7 @@ interface UseTypingEngineOptions {
   duration: number;
   suddenDeath: boolean;
   onTestEnd: (result: TestResult) => void;
-  onCorrectChar?: () => void;
+  onCorrectChar?: (combo: number) => void;
   onWordError?: () => void;
 }
 
@@ -61,6 +63,8 @@ export function useTypingEngine({
   const [totalTypedChars, setTotalTypedChars] = useState(0);
   const [lockedInputs, setLockedInputs] = useState<Record<number, string>>({});
   const [keyErrors, setKeyErrors] = useState<Record<string, number>>({});
+  const [combo, setCombo] = useState(0);
+  const [maxCombo, setMaxCombo] = useState(0);
   const reset = useCallback((newWords: string[]) => {
     setWordStates(newWords.map((_, i) => (i === 0 ? "active" : "pending")));
     setCurrentInput("");
@@ -71,11 +75,17 @@ export function useTypingEngine({
     setTotalTypedChars(0);
     setLockedInputs({});
     setKeyErrors({});
+    setCombo(0);
+    setMaxCombo(0);
   }, []);
 
   const endTest = useCallback(
-    (terminated = false) => {
+    (
+      terminated = false,
+      finals?: { states?: WordState[]; maxCombo?: number }
+    ) => {
       setPhase("finished");
+      const states = finals?.states ?? wordStates;
       const currentElapsed = getElapsed();
       const { wpm, rawWpm, accuracy } = calcStats(
         correctChars,
@@ -88,12 +98,14 @@ export function useTypingEngine({
         rawWpm,
         accuracy,
         consistency,
-        errors: wordStates.filter((s) => s === "locked-error").length,
+        errors: states.filter((s) => s === "locked-error").length,
         duration: currentElapsed,
         wpmHistory,
         mode,
         terminated,
         keyErrors,
+        maxCombo: finals?.maxCombo ?? maxCombo,
+        wordsTyped: states.filter((s) => s === "locked-correct").length,
       });
     },
     [
@@ -105,6 +117,7 @@ export function useTypingEngine({
       onTestEnd,
       mode,
       keyErrors,
+      maxCombo,
     ]
   );
 
@@ -158,11 +171,16 @@ export function useTypingEngine({
         setCorrectChars((prev) => prev + correct);
         setLockedInputs((prev) => ({ ...prev, [currentIndex]: currentInput }));
 
+        const nextCombo = isCorrect ? combo + 1 : 0;
+        const nextMax = Math.max(maxCombo, nextCombo);
+        setCombo(nextCombo);
+        setMaxCombo(nextMax);
+
         // Sudden death: end test immediately on any error
         if (!isCorrect && suddenDeath) {
           setWordStates(newStates);
           setCurrentInput("");
-          endTest(true);
+          endTest(true, { states: newStates, maxCombo: nextMax });
           return;
         }
 
@@ -170,7 +188,7 @@ export function useTypingEngine({
         if (isLast && mode === "words") {
           setWordStates(newStates);
           setCurrentInput("");
-          endTest(false);
+          endTest(false, { states: newStates, maxCombo: nextMax });
           return;
         }
 
@@ -192,7 +210,7 @@ export function useTypingEngine({
         const expected = words[currentIndex];
         const nextPos = currentInput.length;
         if (nextPos < expected.length && key === expected[nextPos]) {
-          onCorrectChar?.();
+          onCorrectChar?.(combo);
         } else {
           // Track wrong key for heatmap
           setKeyErrors((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
@@ -209,6 +227,8 @@ export function useTypingEngine({
       wordStates,
       mode,
       suddenDeath,
+      combo,
+      maxCombo,
       endTest,
       reset,
       onCorrectChar,
@@ -226,6 +246,7 @@ export function useTypingEngine({
     correctChars,
     totalTypedChars,
     keyErrors,
+    combo,
     handleKeyDown,
     recordWpmSnapshot,
     endTest,

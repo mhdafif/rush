@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en" data-scheme="auto">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RUSH Combo & Achievements — Design Spec</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700;900&family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-scheme="light"]) {
+      --bg: #09090b; --bg-card: #18181b; --border: #27272a; --border-dim: #1c1c1f;
+      --text: #d4d4d8; --text-muted: #71717a; --text-dim: #52525b; --text-vdim: #3f3f46;
+      --accent: #f97316; --accent-6: #ea580c; --accent-9: #7c2d12;
+      --accent-bg: rgba(234,88,12,0.08); --accent-bd: rgba(234,88,12,0.25);
+      --red: #ef4444; --red-lt: #f87171; --green: #4ade80;
+      --sidebar-bg: #111113; --pre-bg: #09090b; --kbd-bg: #18181b; --kbd-border: #3f3f46;
+      --dot-color: rgba(234,88,12,0.04); --glow: 0 0 20px rgba(234,88,12,0.3);
+    }
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-scheme="dark"]) {
+      --bg: #f8fafc; --bg-card: #ffffff; --border: #e2e8f0; --border-dim: #f1f5f9;
+      --text: #1e293b; --text-muted: #64748b; --text-dim: #94a3b8; --text-vdim: #cbd5e1;
+      --accent: #14b8a6; --accent-6: #0d9488; --accent-9: #134e4a;
+      --accent-bg: rgba(20,184,166,0.08); --accent-bd: rgba(20,184,166,0.25);
+      --red: #ef4444; --red-lt: #f87171; --green: #22c55e;
+      --sidebar-bg: #f1f5f9; --pre-bg: #f8fafc; --kbd-bg: #f1f5f9; --kbd-border: #e2e8f0;
+      --dot-color: rgba(20,184,166,0.05); --glow: none;
+    }
+  }
+  :root[data-scheme="dark"] {
+    --bg: #09090b; --bg-card: #18181b; --border: #27272a; --border-dim: #1c1c1f;
+    --text: #d4d4d8; --text-muted: #71717a; --text-dim: #52525b; --text-vdim: #3f3f46;
+    --accent: #f97316; --accent-6: #ea580c; --accent-9: #7c2d12;
+    --accent-bg: rgba(234,88,12,0.08); --accent-bd: rgba(234,88,12,0.25);
+    --red: #ef4444; --red-lt: #f87171; --green: #4ade80;
+    --sidebar-bg: #111113; --pre-bg: #09090b; --kbd-bg: #18181b; --kbd-border: #3f3f46;
+    --dot-color: rgba(234,88,12,0.04); --glow: 0 0 20px rgba(234,88,12,0.3);
+  }
+  :root[data-scheme="light"] {
+    --bg: #f8fafc; --bg-card: #ffffff; --border: #e2e8f0; --border-dim: #f1f5f9;
+    --text: #1e293b; --text-muted: #64748b; --text-dim: #94a3b8; --text-vdim: #cbd5e1;
+    --accent: #14b8a6; --accent-6: #0d9488; --accent-9: #134e4a;
+    --accent-bg: rgba(20,184,166,0.08); --accent-bd: rgba(20,184,166,0.25);
+    --red: #ef4444; --red-lt: #f87171; --green: #22c55e;
+    --sidebar-bg: #f1f5f9; --pre-bg: #f8fafc; --kbd-bg: #f1f5f9; --kbd-border: #e2e8f0;
+    --dot-color: rgba(20,184,166,0.05); --glow: none;
+  }
+
+  :root { --sidebar-w: 220px; }
+
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Inter', sans-serif; font-size: 14px; line-height: 1.6; min-height: 100vh;
+    background-image: radial-gradient(circle, var(--dot-color) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  .theme-switcher {
+    position: fixed; top: 16px; right: 16px; z-index: 100; display: flex; gap: 6px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px;
+  }
+  .theme-btn { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: border-color 0.15s, transform 0.1s; }
+  .theme-btn:hover { transform: scale(1.15); }
+  .theme-btn.active { border-color: var(--accent); }
+  .theme-btn[data-s="dark"]  { background: #09090b; outline: 1px solid #3f3f46; outline-offset: 1px; }
+  .theme-btn[data-s="light"] { background: #f8fafc; outline: 1px solid #e2e8f0; outline-offset: 1px; }
+
+  .layout { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    position: fixed; top: 0; left: 0; width: var(--sidebar-w); height: 100vh;
+    background: var(--sidebar-bg); border-right: 1px solid var(--border-dim);
+    padding: 28px 0; overflow-y: auto; overflow-x: hidden; z-index: 10;
+    transition: width 0.25s ease, transform 0.25s ease;
+  }
+  body.sidebar-collapsed { --sidebar-w: 0px; }
+  body.sidebar-collapsed .sidebar { border-right: none; }
+  .sidebar-collapse-btn {
+    position: fixed; top: 14px; left: var(--sidebar-w); z-index: 30; width: 28px; height: 28px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px;
+    display: flex; align-items: center; justify-content: center; color: var(--text-dim);
+    font-size: 14px; cursor: pointer; transition: left 0.25s ease, color 0.15s, background 0.15s;
+    transform: translateX(8px);
+  }
+  .sidebar-collapse-btn:hover { color: var(--accent); background: var(--accent-bg); }
+  .mobile-menu-btn {
+    display: none; position: fixed; top: 14px; left: 14px; z-index: 60;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 7px;
+    width: 36px; height: 36px; align-items: center; justify-content: center;
+    font-size: 16px; color: var(--text-muted); cursor: pointer; transition: color 0.15s, background 0.15s;
+  }
+  .mobile-menu-btn:hover { color: var(--accent); background: var(--accent-bg); }
+  .sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; opacity: 0; transition: opacity 0.25s ease; }
+  .sidebar-backdrop.open { opacity: 1; }
+  .sidebar-logo {
+    font-family: 'Space Grotesk', sans-serif; font-weight: 900; font-size: 18px;
+    color: var(--accent-6); text-shadow: var(--glow); padding: 0 20px 24px;
+    border-bottom: 1px solid var(--border-dim); display: block; letter-spacing: -0.02em;
+  }
+  .sidebar-sub { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text-dim); font-weight: 400; display: block; margin-top: 3px; letter-spacing: 0.05em; }
+  .nav-section-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; color: var(--text-vdim); padding: 20px 20px 8px; }
+  .nav-link { display: flex; align-items: center; gap: 10px; padding: 7px 20px; font-size: 13px; color: var(--text-muted); text-decoration: none; transition: color 0.15s, background 0.15s; cursor: pointer; }
+  .nav-link:hover { color: var(--accent); background: var(--accent-bg); }
+  .nav-link .num { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-vdim); min-width: 16px; }
+
+  .page-header { margin-bottom: 40px; }
+  .page-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em; color: var(--accent); margin-bottom: 10px; }
+  .page-title { font-family: 'Space Grotesk', sans-serif; font-size: 2.4rem; font-weight: 900; color: var(--accent-6); text-shadow: var(--glow); letter-spacing: -0.02em; line-height: 1; margin-bottom: 10px; }
+  .page-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+  .meta-badge { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); background: var(--bg-card); border: 1px solid var(--border); border-radius: 5px; padding: 3px 10px; }
+
+  .section { margin-bottom: 48px; scroll-margin-top: 24px; }
+  .section-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border-dim); }
+  .section-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); border-radius: 5px; padding: 2px 8px; min-width: 32px; text-align: center; }
+  .section-title { font-family: 'Space Grotesk', sans-serif; font-size: 1.15rem; font-weight: 700; color: var(--text); }
+  .new-badge { font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; text-transform: uppercase; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); border-radius: 4px; padding: 1px 6px; letter-spacing: 0.1em; }
+
+  .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin-bottom: 14px; }
+  .card-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 14px; }
+  thead tr { background: var(--sidebar-bg); }
+  th { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); padding: 9px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  td { padding: 9px 14px; border-bottom: 1px solid var(--border-dim); color: var(--text-muted); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--accent-bg); }
+  td code { color: var(--accent); }
+  .td-green { color: var(--green); }
+  .td-red { color: var(--red-lt); }
+
+  pre { background: var(--pre-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.8; color: var(--text-muted); overflow-x: auto; margin-bottom: 14px; }
+  .kw  { color: var(--accent); }
+  .fn  { color: var(--accent-6); }
+  .str { color: var(--green); }
+  .cm  { color: var(--text-vdim); }
+  .num { color: #60a5fa; }
+  .tp  { color: #c084fc; }
+
+  code { font-family: 'JetBrains Mono', monospace; font-size: 12px; background: var(--accent-bg); color: var(--accent); border: 1px solid var(--accent-bd); border-radius: 4px; padding: 1px 5px; }
+
+  .flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 16px; background: var(--pre-bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px; }
+  .flow-state { border-radius: 6px; padding: 5px 12px; font-size: 12px; white-space: nowrap; }
+  .flow-state.idle    { border: 1px solid var(--text-vdim); color: var(--text-dim); }
+  .flow-state.running { border: 1px solid var(--accent-bd); color: var(--accent); background: var(--accent-bg); }
+  .flow-state.paused  { border: 1px solid rgba(239,68,68,0.4); color: var(--red-lt); background: rgba(239,68,68,0.06); }
+  .flow-arrow { color: var(--accent); font-size: 13px; }
+  .flow-label { color: var(--text-dim); font-size: 10px; white-space: nowrap; }
+
+  kbd { font-family: 'JetBrains Mono', monospace; font-size: 11px; background: var(--kbd-bg); border: 1px solid var(--kbd-border); border-bottom: 2px solid var(--kbd-border); border-radius: 5px; padding: 2px 7px; color: var(--text-muted); }
+
+  .note { background: var(--accent-bg); border-left: 3px solid var(--accent-6); border-radius: 0 7px 7px 0; padding: 10px 14px; font-size: 13px; color: var(--text-muted); margin-bottom: 14px; }
+
+  hr { border: none; border-top: 1px solid var(--border-dim); margin: 32px 0; }
+  h3 { font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 600; color: var(--text); margin: 20px 0 10px; }
+  p { margin-bottom: 12px; color: var(--text-muted); }
+  p strong { color: var(--text); }
+  ul.spec-list { padding-left: 18px; color: var(--text-muted); line-height: 2; font-size: 13px; margin-bottom: 14px; }
+  ul.spec-list li strong { color: var(--text); }
+
+  .main { margin-left: var(--sidebar-w); padding: 48px 48px 80px; max-width: 900px; transition: margin-left 0.25s ease; }
+
+  @media (max-width: 768px) {
+    .sidebar { display: block; transform: translateX(-100%); width: 260px; z-index: 50; transition: transform 0.25s ease; }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-backdrop { display: block; }
+    .sidebar-collapse-btn { display: none; }
+    .mobile-menu-btn { display: flex; }
+    .main { margin-left: 0; padding: 24px 20px 60px; transition: none; }
+    .card-grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<button class="mobile-menu-btn" onclick="toggleMobileNav()" aria-label="Open menu">☰</button>
+<div class="sidebar-backdrop" id="backdrop" onclick="closeMobileNav()"></div>
+<button class="sidebar-collapse-btn" id="sidebarCollapseBtn" onclick="toggleSidebar()" aria-label="Toggle sidebar">‹</button>
+
+<div class="theme-switcher">
+  <div class="theme-btn" data-s="dark"  title="Dark"  onclick="setScheme('dark')"></div>
+  <div class="theme-btn" data-s="light" title="Light" onclick="setScheme('light')"></div>
+</div>
+
+<div class="layout">
+
+  <nav class="sidebar">
+    <span class="sidebar-logo">
+      Combo &amp; Achievements
+      <span class="sidebar-sub">Design Spec · v1.0 · 2026-07-11</span>
+    </span>
+    <div class="nav-section-label">Contents</div>
+    <a class="nav-link" href="#s1"><span class="num">01</span> Decisions</a>
+    <a class="nav-link" href="#s2"><span class="num">02</span> Combo: Engine</a>
+    <a class="nav-link" href="#s3"><span class="num">03</span> Combo: HUD</a>
+    <a class="nav-link" href="#s4"><span class="num">04</span> Sound Escalation</a>
+    <a class="nav-link" href="#s5"><span class="num">05</span> Achievements Module</a>
+    <a class="nav-link" href="#s6"><span class="num">06</span> Persistence</a>
+    <a class="nav-link" href="#s7"><span class="num">07</span> Display Surfaces</a>
+    <a class="nav-link" href="#s8"><span class="num">08</span> Testing</a>
+    <a class="nav-link" href="#s9"><span class="num">09</span> Out of Scope</a>
+  </nav>
+
+  <main class="main">
+
+    <div class="page-header">
+      <div class="page-label">Design Spec · Approved for planning</div>
+      <div class="page-title">RUSH Combo Meter &amp; Achievements</div>
+      <div class="page-meta">
+        <span class="meta-badge">React 19</span>
+        <span class="meta-badge">Zustand 5</span>
+        <span class="meta-badge">STRATA tokens</span>
+        <span class="meta-badge">2026-07-11</span>
+      </div>
+    </div>
+
+    <p>Two gamification features: a <strong>combo meter</strong> (consecutive correct words with visual + audio escalation during the test) and an <strong>achievements system</strong> (badges checked at test end, backed by a lifetime stats accumulator, displayed in the StatsDrawer). Neither changes WPM/accuracy math or the existing persisted history/best shape.</p>
+
+    <!-- 01 -->
+    <div class="section" id="s1">
+      <div class="section-header">
+        <span class="section-num">01</span>
+        <span class="section-title">Decisions (Locked)</span>
+      </div>
+      <table>
+        <thead><tr><th>Question</th><th>Decision</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Combo role</strong></td><td>Pure feedback + records. No effect on WPM/accuracy; best combo saved per test (<code>TestResult.maxCombo</code>) and lifetime.</td></tr>
+          <tr><td><strong>Combo rules</strong></td><td>Per-word, forgiving: +1 per correct word commit; reset to 0 only on a wrong word commit. Backspace-fixing before <kbd>Space</kbd> keeps the streak.</td></tr>
+          <tr><td><strong>Unlock UX</strong></td><td>Newly unlocked badges announced as a callout strip on the ResultsScreen. No toast system.</td></tr>
+          <tr><td><strong>Badge integrity</strong></td><td>Performance badges (speed/accuracy) require a minimum test length (§05). Combo/endurance/dedication always count.</td></tr>
+          <tr><td><strong>Architecture</strong></td><td>Approach A: combo state lives inside <code>useTypingEngine</code>; achievements are a pure module called from <code>settingsStore.saveResult</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 02 -->
+    <div class="section" id="s2">
+      <div class="section-header">
+        <span class="section-num">02</span>
+        <span class="section-title">Combo — Engine Changes</span>
+      </div>
+      <p>File: <code>src/hooks/useTypingEngine.ts</code>. New state: <code>combo</code>, <code>maxCombo</code> (both start 0). In the existing Space-commit branch:</p>
+      <div class="flow">
+        <span class="flow-label">commit correct</span>
+        <span class="flow-arrow">→</span>
+        <div class="flow-state running">combo + 1 · maxCombo = max()</div>
+        <span class="flow-label">· commit wrong</span>
+        <span class="flow-arrow">→</span>
+        <div class="flow-state paused">combo = 0</div>
+      </div>
+      <ul class="spec-list">
+        <li><code>reset()</code> clears both — Escape reshuffle, Tab retry, and mode/duration/lang changes reset for free.</li>
+        <li>Sudden-death and last-word exits need no special handling; <code>maxCombo</code> is final when <code>endTest()</code> runs.</li>
+        <li><strong><code>TestResult</code> gains:</strong> <code>maxCombo</code> (highest streak) and <code>wordsTyped</code> (count of <code>locked-correct</code> words at test end — needed for lifetime totals; nothing records this today).</li>
+        <li><strong>Callback change:</strong> engine calls <code>onCorrectChar?.(combo)</code> so the sound layer hears the streak. <code>useApp</code> is the only consumer.</li>
+      </ul>
+    </div>
+
+    <!-- 03 -->
+    <div class="section" id="s3">
+      <div class="section-header">
+        <span class="section-num">03</span>
+        <span class="section-title">Combo — HUD Display &amp; Escalation</span>
+      </div>
+      <p>Combo renders as a fourth item in the existing <code>LiveStats</code> strip: wpm · acc · time · <strong>combo</strong>.</p>
+      <div class="note"><strong>Data path:</strong> direct engine prop — <code>engine.combo</code> flows App → TypingArena → LiveStats alongside existing engine props. It must NOT go through the typingStore live-stats sync, which only updates once per second; combo updates per word.</div>
+      <table>
+        <thead><tr><th>Combo</th><th>Tier</th><th>Visual</th></tr></thead>
+        <tbody>
+          <tr><td>0–4</td><td>0</td><td>hidden</td></tr>
+          <tr><td>5–14</td><td>1</td><td>shown, <code>text-text-muted</code></td></tr>
+          <tr><td>15–29</td><td>2</td><td><code>text-signal</code></td></tr>
+          <tr><td>30+</td><td>3</td><td><code>text-signal text-glow</code> + brief scale pulse per increment</td></tr>
+        </tbody>
+      </table>
+      <p>A wrong commit drops combo to 0, hiding the meter. That disappearance plus the existing error sound <em>is</em> the combo-break feedback — no separate banner or sound.</p>
+    </div>
+
+    <!-- 04 -->
+    <div class="section" id="s4">
+      <div class="section-header">
+        <span class="section-num">04</span>
+        <span class="section-title">Sound Escalation</span>
+      </div>
+      <p><code>playClick</code> gains an optional tier parameter (default 0). Click frequency steps up one whole tone per tier; tone type, duration, and gain unchanged. No new sounds.</p>
+      <table>
+        <thead><tr><th>Tier</th><th>Combo</th><th>Frequency</th></tr></thead>
+        <tbody>
+          <tr><td>0</td><td>0–4</td><td>880 Hz (current)</td></tr>
+          <tr><td>1</td><td>5–14</td><td>~988 Hz</td></tr>
+          <tr><td>2</td><td>15–29</td><td>~1109 Hz</td></tr>
+          <tr><td>3</td><td>30+</td><td>~1245 Hz</td></tr>
+        </tbody>
+      </table>
+      <p>The combo→tier mapping is one shared helper (used by both HUD and sound), applied in <code>useApp</code> where <code>onCorrectChar(combo)</code> wires to <code>playClick</code>.</p>
+    </div>
+
+    <!-- 05 -->
+    <div class="section" id="s5">
+      <div class="section-header">
+        <span class="section-num">05</span>
+        <span class="section-title">Achievements — Pure Module</span>
+      </div>
+      <p>New file: <code>src/utils/achievements.ts</code>. No React, no store imports; fully unit-testable.</p>
+      <pre><span class="kw">interface</span> <span class="tp">LifetimeStats</span> { tests; words; timeSec; bestCombo }
+<span class="kw">interface</span> <span class="tp">AchievementCtx</span> { result: <span class="tp">TestResult</span>; lifetime: <span class="tp">LifetimeStats</span>; eligible: <span class="tp">boolean</span>; suddenDeath: <span class="tp">boolean</span> }
+<span class="kw">interface</span> <span class="tp">AchievementDef</span> { id; name; description; category; perfGuarded; <span class="fn">check</span>(ctx): <span class="tp">boolean</span> }
+
+<span class="kw">export const</span> ACHIEVEMENTS: <span class="tp">AchievementDef</span>[];
+<span class="cm">// Returns ids newly unlocked by this test (already-unlocked ids never repeat).</span>
+<span class="kw">export function</span> <span class="fn">checkAchievements</span>(ctx, unlockedIds: <span class="tp">ReadonlySet</span>&lt;<span class="tp">string</span>&gt;): <span class="tp">string</span>[];</pre>
+
+      <h3>Eligibility rule (min-length guard)</h3>
+      <p>Computed inside <code>saveResult</code> — the settings store already owns <code>visualMode</code>, <code>duration</code>, and <code>suddenDeath</code>:</p>
+      <ul class="spec-list">
+        <li><strong>time / punct / nums:</strong> configured duration ≥ 15 s</li>
+        <li><strong>words:</strong> configured word count ≥ 25</li>
+        <li><strong>quotes:</strong> total committed words ≥ 20, computed as <code>result.wordsTyped + result.errors</code> (a quote test only ends after every word is committed, so this equals the quote length)</li>
+      </ul>
+
+      <h3>Launch badge set (13)</h3>
+      <table>
+        <thead><tr><th>id</th><th>Name</th><th>Category</th><th>Guarded</th><th>Unlock condition</th></tr></thead>
+        <tbody>
+          <tr><td><code>wpm-60</code></td><td>Signal Found</td><td>speed</td><td class="td-red">yes</td><td>wpm ≥ 60</td></tr>
+          <tr><td><code>wpm-80</code></td><td>High Frequency</td><td>speed</td><td class="td-red">yes</td><td>wpm ≥ 80</td></tr>
+          <tr><td><code>wpm-100</code></td><td>Three Digits</td><td>speed</td><td class="td-red">yes</td><td>wpm ≥ 100</td></tr>
+          <tr><td><code>wpm-120</code></td><td>Overclocked</td><td>speed</td><td class="td-red">yes</td><td>wpm ≥ 120</td></tr>
+          <tr><td><code>acc-100</code></td><td>Zero Noise</td><td>accuracy</td><td class="td-red">yes</td><td>accuracy === 100</td></tr>
+          <tr><td><code>consistency-90</code></td><td>Steady Hand</td><td>accuracy</td><td class="td-red">yes</td><td>consistency ≥ 90</td></tr>
+          <tr><td><code>combo-10</code></td><td>Chain Reaction</td><td>combo</td><td class="td-green">no</td><td>maxCombo ≥ 10</td></tr>
+          <tr><td><code>combo-25</code></td><td>Unbroken</td><td>combo</td><td class="td-green">no</td><td>maxCombo ≥ 25</td></tr>
+          <tr><td><code>combo-50</code></td><td>Flow State</td><td>combo</td><td class="td-green">no</td><td>maxCombo ≥ 50</td></tr>
+          <tr><td><code>deathproof</code></td><td>Deathproof</td><td>endurance</td><td class="td-green">no</td><td>suddenDeath on, not terminated, duration ≥ 30s or wordsTyped ≥ 25</td></tr>
+          <tr><td><code>tests-10</code></td><td>Regular</td><td>dedication</td><td class="td-green">no</td><td>lifetime tests ≥ 10</td></tr>
+          <tr><td><code>tests-100</code></td><td>Resident</td><td>dedication</td><td class="td-green">no</td><td>lifetime tests ≥ 100</td></tr>
+          <tr><td><code>words-10k</code></td><td>Ten Thousand</td><td>dedication</td><td class="td-green">no</td><td>lifetime correct words ≥ 10,000</td></tr>
+        </tbody>
+      </table>
+      <div class="note">Multiple badges may unlock on one test (a first great run can hit <code>wpm-60</code> and <code>combo-10</code> together); all are returned and all render in the callout. Badge ids are stable and persisted — never rename.</div>
+    </div>
+
+    <!-- 06 -->
+    <div class="section" id="s6">
+      <div class="section-header">
+        <span class="section-num">06</span>
+        <span class="section-title">Persistence — settingsStore Additions</span>
+      </div>
+      <p>Two new persisted fields (Zustand <code>persist</code> shallow-merge fills defaults for existing users — no migration):</p>
+      <ul class="spec-list">
+        <li><code>lifetime: LifetimeStats</code> — default all zeros</li>
+        <li><code>unlocked: Record&lt;string, number&gt;</code> — badge id → unlock timestamp, default <code>{}</code></li>
+      </ul>
+      <p><code>saveResult(result, lang)</code> additionally, in order:</p>
+      <ul class="spec-list">
+        <li>Accumulates <code>lifetime</code> (tests +1, words += <code>wordsTyped</code>, timeSec += <code>duration</code>, bestCombo = max).</li>
+        <li>Computes <code>eligible</code> from its own settings state + result (§05).</li>
+        <li>Runs <code>checkAchievements</code> against the post-accumulation lifetime and current unlocked set; merges new ids with <code>Date.now()</code>.</li>
+        <li><strong>Returns the newly unlocked ids</strong> (<code>string[]</code>, previously <code>void</code>).</li>
+      </ul>
+      <p>Session-side: <code>typingStore</code> gains <code>lastUnlocked: string[]</code> (not persisted). <code>useApp.onTestEnd</code> sets it from <code>saveResult</code>'s return; <code>handleRetry</code>/<code>handleNew</code> clear it.</p>
+    </div>
+
+    <!-- 07 -->
+    <div class="section" id="s7">
+      <div class="section-header">
+        <span class="section-num">07</span>
+        <span class="section-title">Display — ResultsScreen &amp; StatsDrawer</span>
+      </div>
+      <div class="card-grid-2">
+        <div class="card">
+          <h3 style="margin-top:0">ResultsScreen callout</h3>
+          When <code>lastUnlocked</code> is non-empty, render an unlocked strip above the stats — one row per badge: "UNLOCKED" label + badge name (signal color, <code>text-glow</code>) + description (muted). The existing completion arpeggio already plays at this moment; no extra sound.
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">StatsDrawer sections</h3>
+          Two new sections following the drawer's existing pattern (mono uppercase 10px label + <code>border-line bg-panel</code> cards): <strong>Lifetime</strong> — tests · words · time typed · best combo; <strong>Achievements</strong> — all 13 badges in definition order, unlocked in signal color with date, locked dimmed with description as the "how to get it" hint. No hidden badges.
+        </div>
+      </div>
+    </div>
+
+    <!-- 08 -->
+    <div class="section" id="s8">
+      <div class="section-header">
+        <span class="section-num">08</span>
+        <span class="section-title">Testing</span>
+      </div>
+      <ul class="spec-list">
+        <li><strong>Engine:</strong> combo increments on correct commit; resets on wrong commit; backspace-fixed word still increments; <code>maxCombo</code> survives a late streak break; <code>maxCombo</code>/<code>wordsTyped</code> present in <code>TestResult</code> for all three end paths (timer end, last word, sudden death); <code>reset()</code> zeroes both.</li>
+        <li><strong>Achievements module:</strong> threshold edges (exactly 60 WPM unlocks <code>wpm-60</code>); guarded badges blocked when <code>eligible: false</code> while combo badges still unlock; already-unlocked ids never returned again; dedication badges unlock when accumulated lifetime crosses the threshold; <code>deathproof</code> requires sudden death on, not terminated, and the length gate.</li>
+        <li><strong>Store:</strong> <code>saveResult</code> accumulates lifetime stats, merges unlocks with timestamps, returns only new ids; existing history/best behavior unchanged.</li>
+      </ul>
+    </div>
+
+    <!-- 09 -->
+    <div class="section" id="s9">
+      <div class="section-header">
+        <span class="section-num">09</span>
+        <span class="section-title">Out of Scope (Explicitly)</span>
+      </div>
+      <ul class="spec-list">
+        <li>XP / levels / rank tiers (future; achievements lay the groundwork)</li>
+        <li>Daily challenge / seeded word generation</li>
+        <li>Toast/notification system</li>
+        <li>Per-mode personal bests (separate feature)</li>
+        <li>Any change to WPM/accuracy scoring or history/best data shapes</li>
+      </ul>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  function setScheme(s) {
+    document.documentElement.setAttribute('data-scheme', s);
+    document.querySelectorAll('.theme-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.s === s);
+    });
+    localStorage.setItem('doc-scheme', s);
+  }
+  const saved = localStorage.getItem('doc-scheme');
+  const preferred = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-scheme', preferred);
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.theme-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.s === preferred);
+    });
+  });
+  function toggleSidebar() {
+    const collapsed = document.body.classList.toggle('sidebar-collapsed');
+    document.getElementById('sidebarCollapseBtn').textContent = collapsed ? '›' : '‹';
+    localStorage.setItem('sidebar-collapsed', collapsed);
+  }
+  if (localStorage.getItem('sidebar-collapsed') === 'true') {
+    document.body.classList.add('sidebar-collapsed');
+    document.getElementById('sidebarCollapseBtn').textContent = '›';
+  }
+  function toggleMobileNav() {
+    document.querySelector('.sidebar').classList.toggle('open');
+    document.getElementById('backdrop').classList.toggle('open');
+  }
+  function closeMobileNav() {
+    document.querySelector('.sidebar').classList.remove('open');
+    document.getElementById('backdrop').classList.remove('open');
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMobileNav(); });
+</script>
+</body>
+</html>

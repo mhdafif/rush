@@ -1,8 +1,14 @@
-export function RushMark() {
+interface RushMarkProps {
+  size?: number | string;
+  className?: string;
+}
+
+export function RushMark({ size = 18, className }: RushMarkProps) {
   return (
     <svg
-      width="18"
-      height="18"
+      width={size}
+      height={size}
+      className={className}
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"

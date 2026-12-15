@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en" data-scheme="auto">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Mechanical Keyboard — Design Spec</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700;900&family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ── THEME: DARK (zinc-950 + orange) ───────────────────────────── */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-scheme="light"]) {
+      --bg:        #09090b;
+      --bg-card:   #18181b;
+      --border:    #27272a;
+      --border-dim:#1c1c1f;
+      --text:      #d4d4d8;
+      --text-muted:#71717a;
+      --text-dim:  #52525b;
+      --text-vdim: #3f3f46;
+      --accent:    #f97316;
+      --accent-6:  #ea580c;
+      --accent-9:  #7c2d12;
+      --accent-bg: rgba(234,88,12,0.08);
+      --accent-bd: rgba(234,88,12,0.25);
+      --red:       #ef4444;
+      --red-lt:    #f87171;
+      --green:     #4ade80;
+      --sidebar-bg:#111113;
+      --pre-bg:    #09090b;
+      --kbd-bg:    #18181b;
+      --kbd-border:#3f3f46;
+      --dot-color: rgba(234,88,12,0.04);
+      --glow:      0 0 20px rgba(234,88,12,0.3);
+    }
+  }
+
+  /* ── THEME: LIGHT (slate-50 + indigo-600) ──────────────────────── */
+  @media (prefers-color-scheme: light) {
+    :root:not([data-scheme="dark"]) {
+      --bg:        #f8fafc;
+      --bg-card:   #ffffff;
+      --border:    #e2e8f0;
+      --border-dim:#f1f5f9;
+      --text:      #1e293b;
+      --text-muted:#64748b;
+      --text-dim:  #94a3b8;
+      --text-vdim: #cbd5e1;
+      --accent:    #14b8a6;
+      --accent-6:  #0d9488;
+      --accent-9:  #134e4a;
+      --accent-bg: rgba(20,184,166,0.08);
+      --accent-bd: rgba(20,184,166,0.25);
+      --red:       #ef4444;
+      --red-lt:    #f87171;
+      --green:     #22c55e;
+      --sidebar-bg:#f1f5f9;
+      --pre-bg:    #f8fafc;
+      --kbd-bg:    #f1f5f9;
+      --kbd-border:#e2e8f0;
+      --dot-color: rgba(20,184,166,0.05);
+      --glow:      none;
+    }
+  }
+
+  /* ── FORCED DARK (overrides system) ────────────────────────────── */
+  :root[data-scheme="dark"] {
+    --bg:        #09090b;
+    --bg-card:   #18181b;
+    --border:    #27272a;
+    --border-dim:#1c1c1f;
+    --text:      #d4d4d8;
+    --text-muted:#71717a;
+    --text-dim:  #52525b;
+    --text-vdim: #3f3f46;
+    --accent:    #f97316;
+    --accent-6:  #ea580c;
+    --accent-9:  #7c2d12;
+    --accent-bg: rgba(234,88,12,0.08);
+    --accent-bd: rgba(234,88,12,0.25);
+    --red:       #ef4444;
+    --red-lt:    #f87171;
+    --green:     #4ade80;
+    --sidebar-bg:#111113;
+    --pre-bg:    #09090b;
+    --kbd-bg:    #18181b;
+    --kbd-border:#3f3f46;
+    --dot-color: rgba(234,88,12,0.04);
+    --glow:      0 0 20px rgba(234,88,12,0.3);
+  }
+
+  /* ── FORCED LIGHT (overrides system) ───────────────────────────── */
+  :root[data-scheme="light"] {
+    --bg:        #f8fafc;
+    --bg-card:   #ffffff;
+    --border:    #e2e8f0;
+    --border-dim:#f1f5f9;
+    --text:      #1e293b;
+    --text-muted:#64748b;
+    --text-dim:  #94a3b8;
+    --text-vdim: #cbd5e1;
+    --accent:    #14b8a6;
+    --accent-6:  #0d9488;
+    --accent-9:  #134e4a;
+    --accent-bg: rgba(20,184,166,0.08);
+    --accent-bd: rgba(20,184,166,0.25);
+    --red:       #ef4444;
+    --red-lt:    #f87171;
+    --green:     #22c55e;
+    --sidebar-bg:#f1f5f9;
+    --pre-bg:    #f8fafc;
+    --kbd-bg:    #f1f5f9;
+    --kbd-border:#e2e8f0;
+    --dot-color: rgba(20,184,166,0.05);
+    --glow:      none;
+  }
+
+  /* ── SIDEBAR WIDTH VAR ───────────────────────────────────────── */
+  :root { --sidebar-w: 220px; }
+
+  /* ── BASE ─────────────────────────────────────────────────────── */
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+    background-image: radial-gradient(circle, var(--dot-color) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  /* ── THEME SWITCHER ────────────────────────────────────────────── */
+  .theme-switcher {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 100;
+    display: flex;
+    gap: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 8px;
+  }
+  .theme-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  .theme-btn:hover { transform: scale(1.15); }
+  .theme-btn.active { border-color: var(--accent); }
+  .theme-btn[data-s="dark"]  { background: #09090b; outline: 1px solid #3f3f46; outline-offset: 1px; }
+  .theme-btn[data-s="light"] { background: #f8fafc; outline: 1px solid #e2e8f0; outline-offset: 1px; }
+
+  /* ── LAYOUT ───────────────────────────────────────────────────── */
+  .layout { display: flex; min-height: 100vh; }
+
+  /* ── SIDEBAR ──────────────────────────────────────────────────── */
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    width: var(--sidebar-w);
+    height: 100vh;
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--border-dim);
+    padding: 28px 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 10;
+    transition: width 0.25s ease, transform 0.25s ease;
+  }
+
+  /* ── COLLAPSED STATE ──────────────────────────────────────────── */
+  body.sidebar-collapsed { --sidebar-w: 0px; }
+  body.sidebar-collapsed .sidebar { border-right: none; }
+
+  /* ── SIDEBAR COLLAPSE BTN (always visible, moves with sidebar) ── */
+  .sidebar-collapse-btn {
+    position: fixed;
+    top: 14px;
+    left: var(--sidebar-w);
+    z-index: 30;
+    width: 28px;
+    height: 28px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    font-size: 14px;
+    cursor: pointer;
+    transition: left 0.25s ease, color 0.15s, background 0.15s;
+    transform: translateX(8px);
+  }
+  .sidebar-collapse-btn:hover { color: var(--accent); background: var(--accent-bg); }
+
+  /* ── MOBILE HAMBURGER ─────────────────────────────────────────── */
+  .mobile-menu-btn {
+    display: none;
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 60;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.15s, background 0.15s;
+  }
+  .mobile-menu-btn:hover { color: var(--accent); background: var(--accent-bg); }
+
+  /* ── MOBILE BACKDROP ──────────────────────────────────────────── */
+  .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 40;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .sidebar-backdrop.open { opacity: 1; }
+  .sidebar-logo {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 900;
+    font-size: 18px;
+    color: var(--accent-6);
+    text-shadow: var(--glow);
+    padding: 0 20px 24px;
+    border-bottom: 1px solid var(--border-dim);
+    display: block;
+    letter-spacing: -0.02em;
+  }
+  .sidebar-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    font-weight: 400;
+    display: block;
+    margin-top: 3px;
+    letter-spacing: 0.05em;
+  }
+  .nav-section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-vdim);
+    padding: 20px 20px 8px;
+  }
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 20px;
+    font-size: 13px;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 0.15s, background 0.15s;
+    cursor: pointer;
+  }
+  .nav-link:hover { color: var(--accent); background: var(--accent-bg); }
+  .nav-link .num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text-vdim);
+    min-width: 16px;
+  }
+
+  /* ── MAIN ─────────────────────────────────────────────────────── */
+  /* ── PAGE HEADER ──────────────────────────────────────────────── */
+  .page-header { margin-bottom: 40px; }
+  .page-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .page-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2.4rem;
+    font-weight: 900;
+    color: var(--accent-6);
+    text-shadow: var(--glow);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    margin-bottom: 10px;
+  }
+  .page-meta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .meta-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 3px 10px;
+  }
+
+  /* ── SECTIONS ─────────────────────────────────────────────────── */
+  .section { margin-bottom: 48px; scroll-margin-top: 24px; }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-dim);
+  }
+  .section-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    border-radius: 5px;
+    padding: 2px 8px;
+    min-width: 32px;
+    text-align: center;
+  }
+  .section-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .new-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    border-radius: 4px;
+    padding: 1px 6px;
+    letter-spacing: 0.1em;
+  }
+
+  /* ── CARDS ────────────────────────────────────────────────────── */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 14px;
+  }
+  .card-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .card-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+  /* ── TABLES ───────────────────────────────────────────────────── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  thead tr { background: var(--sidebar-bg); }
+  th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    padding: 9px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border-dim);
+    color: var(--text-muted);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--accent-bg); }
+  td code { color: var(--accent); }
+  .td-green { color: var(--green); }
+  .td-red { color: var(--red-lt); }
+
+  /* ── CODE BLOCKS ──────────────────────────────────────────────── */
+  pre {
+    background: var(--pre-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--text-muted);
+    overflow-x: auto;
+    margin-bottom: 14px;
+  }
+  .kw  { color: var(--accent); }
+  .fn  { color: var(--accent-6); }
+  .str { color: var(--green); }
+  .cm  { color: var(--text-vdim); }
+  .num { color: #60a5fa; }
+  .tp  { color: #c084fc; }
+
+  /* ── INLINE CODE ──────────────────────────────────────────────── */
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    border: 1px solid var(--accent-bd);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+
+  /* ── FILE TREE ────────────────────────────────────────────────── */
+  .file-tree {
+    background: var(--pre-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 2;
+  }
+  .ft-dir  { color: var(--accent); }
+  .ft-file { color: var(--text-muted); }
+  .ft-cm   { color: var(--text-vdim); }
+  .ft-new  { color: var(--accent); font-weight: 700; }
+
+  /* ── FLOW DIAGRAMS ────────────────────────────────────────────── */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 16px;
+    background: var(--pre-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 14px;
+  }
+  .flow-state {
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .flow-state.idle    { border: 1px solid var(--text-vdim); color: var(--text-dim); }
+  .flow-state.running { border: 1px solid var(--accent-bd); color: var(--accent); background: var(--accent-bg); }
+  .flow-state.paused  { border: 1px solid rgba(239,68,68,0.4); color: var(--red-lt); background: rgba(239,68,68,0.06); }
+  .flow-arrow { color: var(--accent); font-size: 13px; }
+  .flow-label { color: var(--text-dim); font-size: 10px; white-space: nowrap; }
+
+  /* ── COLOR SWATCHES ───────────────────────────────────────────── */
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .swatch { text-align: center; }
+  .swatch-box { width: 100%; height: 44px; border-radius: 7px; margin-bottom: 7px; border: 1px solid var(--border); }
+  .swatch-name { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-muted); }
+  .swatch-hex  { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text-vdim); }
+
+  /* ── KEYBOARD ─────────────────────────────────────────────────── */
+  kbd {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background: var(--kbd-bg);
+    border: 1px solid var(--kbd-border);
+    border-bottom: 2px solid var(--kbd-border);
+    border-radius: 5px;
+    padding: 2px 7px;
+    color: var(--text-muted);
+  }
+
+  /* ── NOTE / CALLOUT ───────────────────────────────────────────── */
+  .note {
+    background: var(--accent-bg);
+    border-left: 3px solid var(--accent-6);
+    border-radius: 0 7px 7px 0;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+
+  /* ── MISC ─────────────────────────────────────────────────────── */
+  hr { border: none; border-top: 1px solid var(--border-dim); margin: 32px 0; }
+
+  h3 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 20px 0 10px;
+  }
+
+  ul.spec-list { padding-left: 18px; color: var(--text-muted); line-height: 2; font-size: 13px; }
+  ul.spec-list li strong { color: var(--text); }
+
+  /* ── MAIN TRANSITION ─────────────────────────────────────────── */
+  .main { margin-left: var(--sidebar-w); padding: 48px 48px 80px; max-width: 900px; transition: margin-left 0.25s ease; }
+
+  /* ── RESPONSIVE ───────────────────────────────────────────────── */
+  @media (max-width: 768px) {
+    .sidebar {
+      display: block;
+      transform: translateX(-100%);
+      width: 260px;
+      z-index: 50;
+      transition: transform 0.25s ease;
+    }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-backdrop { display: block; }
+    .sidebar-collapse-btn { display: none; }
+    .mobile-menu-btn { display: flex; }
+    .main { margin-left: 0; padding: 24px 20px 60px; transition: none; }
+    .card-grid-2, .card-grid-3 { grid-template-columns: 1fr; }
+    .swatches { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Mobile hamburger -->
+<button class="mobile-menu-btn" onclick="toggleMobileNav()" aria-label="Open menu">☰</button>
+
+<!-- Mobile backdrop -->
+<div class="sidebar-backdrop" id="backdrop" onclick="closeMobileNav()"></div>
+
+<!-- Sidebar collapse/expand btn (desktop, moves with sidebar) -->
+<button class="sidebar-collapse-btn" id="sidebarCollapseBtn" onclick="toggleSidebar()" aria-label="Toggle sidebar">‹</button>
+
+<!-- Theme switcher (top-right) -->
+<div class="theme-switcher">
+  <div class="theme-btn" data-s="dark"  title="Dark"  onclick="setScheme('dark')"></div>
+  <div class="theme-btn" data-s="light" title="Light" onclick="setScheme('light')"></div>
+</div>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <span class="sidebar-logo">
+      Mechanical Keyboard
+      <span class="sidebar-sub">Design Spec · v1.4 · 2026-11-29</span>
+    </span>
+    <div class="nav-section-label">Contents</div>
+<a class="nav-link" href="#s1"><span class="num">01</span> Overview</a>
+    <a class="nav-link" href="#s2"><span class="num">02</span> Decisions</a>
+    <a class="nav-link" href="#s3"><span class="num">03</span> Settings</a>
+    <a class="nav-link" href="#s4"><span class="num">04</span> Sound behaviour</a>
+    <a class="nav-link" href="#s5"><span class="num">05</span> Sound engine and recordings</a>
+    <a class="nav-link" href="#s6"><span class="num">06</span> 3D keyboard architecture</a>
+    <a class="nav-link" href="#s7"><span class="num">07</span> App integration</a>
+    <a class="nav-link" href="#s8"><span class="num">08</span> Performance and focus</a>
+    <a class="nav-link" href="#s9"><span class="num">09</span> Fallbacks</a>
+    <a class="nav-link" href="#s10"><span class="num">10</span> Verification</a>
+    <a class="nav-link" href="#s11"><span class="num">11</span> Out of scope and risks</a>
+  </nav>
+
+  <!-- Main content -->
+  <main class="main">
+
+    <!-- Page header -->
+    <div class="page-header">
+      <div class="page-label">Design Spec</div>
+      <div class="page-title">Mechanical Keyboard</div>
+      <div class="page-meta">
+<span class="meta-badge">Date: 2026-11-29</span><span class="meta-badge">Status: implemented (Tasks 1–7); recorded samples (Task 8) pending CC0 sourcing</span><span class="meta-badge">Version: v1.4 (start screen with the showcase keyboard; the camera keeps the keyboard in frame at every angle)</span><span class="meta-badge">Approach: A — plain three.js behind an imperative scene class</span><span class="meta-badge">Reference mockup: <code>.superpowers/brainstorm/5927-1795951744/content/keyboard-3d-v4.html</code></span>
+        <span class="meta-badge">2026-11-29</span>
+      </div>
+    </div>
+
+<div class="section" id="s1"><div class="section-header"><span class="section-num">01</span><span class="section-title">Overview</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px">Rush gets a real 3D mechanical keyboard and mechanical typing sounds, inspired by keyboard.jingfu.design. No assets, models, logos or audio are copied from that site or from any brand.</p>
+<p style="color:var(--text-muted);margin-bottom:14px">Goals:</p>
+<ol style="padding-left:18px;color:var(--text-muted);line-height:2;font-size:13px;margin-bottom:14px"><li>A 3D mechanical keyboard (75% layout, aluminium case, sculpted keycaps, volume knob) that reacts to every keystroke: the key travels down and glows amber when correct, red when wrong.</li><li>A Keyboard view setting: Compact, Showcase or Off. Showcase is the default: on first load the page is a start screen with a large <strong>RUSH</strong> title, the full-width 3D keyboard (rotatable) and "press enter to start". After that, the keyboard sits fixed under the words and cannot be rotated.</li><li>Three keycap colourways: Carbon, Retro, Arctic.</li><li>Seven typing-sound profiles, using CC0 recordings where verified, with synthesized fallbacks.</li><li>A volume control: slider, the existing mute button, and the 3D knob.</li></ol>
+<p style="color:var(--text-muted);margin-bottom:14px">Non-goals are listed in section 11.</p>
+</div>
+<div class="section" id="s2"><div class="section-header"><span class="section-num">02</span><span class="section-title">Decisions</span></div>
+<table><thead><tr><th>Topic</th><th>Decision</th></tr></thead><tbody><tr><td>Rendering</td><td>three.js <code>WebGLRenderer</code> (not WebGPU), no React Three Fiber</td></tr><tr><td>Code shape</td><td>Imperative <code>KeyboardScene</code> class + thin React wrapper; keystrokes bypass React</td></tr><tr><td>Glow</td><td>Emissive keycap + additive light planes under/around the key. No bloom post-processing (it washed out light colourways).</td></tr><tr><td>Exposure</td><td>Per-colourway tone-mapping exposure, environment intensity and sun intensity</td></tr><tr><td>Views</td><td>Compact / Showcase / Off, default Showcase</td></tr><tr><td>Rotation</td><td>Only on the start screen (rotate, zoom, double-click reset), with an auto-fit camera so the keyboard never clips; locked in a fixed framing everywhere else</td></tr><tr><td>Sounds</td><td>7 profiles, default Thock; Retro beep reproduces today's behaviour exactly</td></tr><tr><td>Audio format</td><td>Mono WAV one-shots (no MP3/AAC encoder padding → no added latency)</td></tr><tr><td>Recordings</td><td>CC0 only, verified per file; each profile falls back to its synth recipe until verified</td></tr><tr><td>Fallback</td><td>Existing 2D <code>KeyboardHeatmap</code> (live variant) when WebGL is missing, reduced motion is on, or the 3D chunk fails to load</td></tr><tr><td>Loading</td><td>three.js lives in a lazy-loaded chunk</td></tr><tr><td>Git</td><td>No commits unless the user asks</td></tr></tbody></table>
+</div>
+<div class="section" id="s3"><div class="section-header"><span class="section-num">03</span><span class="section-title">Settings</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px">New fields in <code>ISettingsState</code> (<code>src/store/settings/ISettingsStore.ts</code>), persisted by the existing zustand <code>persist</code> middleware. Old persisted state merges with the new defaults. The persist <code>version</code> is 1: a one-time <code>migrate</code> from version 0 turns a saved <code>keyboardView: "compact"</code> into <code>"showcase"</code>, so existing visitors see the new start page.</p>
+<table><thead><tr><th>Field</th><th>Type</th><th>Default</th></tr></thead><tbody><tr><td><code>keyboardView</code></td><td><code>"compact" | "showcase" | "off"</code></td><td><code>"showcase"</code></td></tr><tr><td><code>colorway</code></td><td><code>"carbon" | "retro" | "arctic"</code></td><td><code>"carbon"</code></td></tr><tr><td><code>soundProfile</code></td><td><code>"thock" | "creamy" | "clacky" | "clicky" | "typewriter" | "retro" | "off"</code></td><td><code>"thock"</code></td></tr><tr><td><code>volume</code></td><td><code>number</code> (0–100)</td><td><code>60</code></td></tr><tr><td><code>muted</code></td><td><code>boolean</code> (existing)</td><td><code>false</code></td></tr></tbody></table>
+<p style="color:var(--text-muted);margin-bottom:14px">New actions: <code>setKeyboardView</code>, <code>setColorway</code>, <code>setSoundProfile</code>, <code>setVolume</code> (clamped to 0–100, rounded).</p>
+<p style="color:var(--text-muted);margin-bottom:14px">UI:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li><code>ConfigDrawer</code> gets a <strong>Keyboard</strong> section (view segmented control, colourway swatches) and a <strong>Sound</strong> section (profile list with name and one-line description, volume slider). Picking a profile plays a press + release preview.</li><li>The Header mute button stays and keeps toggling <code>muted</code>.</li><li>Scrolling over the 3D knob calls <code>setVolume(volume ± 4)</code> and plays a preview press.</li></ul>
+<p style="color:var(--text-muted);margin-bottom:14px">Profile descriptions (UI copy):</p>
+<table><thead><tr><th>Profile</th><th>Description</th></tr></thead><tbody><tr><td>Thock</td><td>deep, lubed linear switches</td></tr><tr><td>Creamy</td><td>soft, muted tactile bump</td></tr><tr><td>Clacky</td><td>bright, hard-plastic linear</td></tr><tr><td>Clicky</td><td>sharp click on every press</td></tr><tr><td>Typewriter</td><td>metal strike, bell on Enter</td></tr><tr><td>Retro beep</td><td>Rush's original synth click</td></tr><tr><td>Off</td><td>no typing sounds</td></tr></tbody></table>
+</div>
+<div class="section" id="s4"><div class="section-header"><span class="section-num">04</span><span class="section-title">Sound behaviour</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px">Today: <code>useApp</code> wires <code>onCorrectChar(combo)</code> to <code>playClick(comboTier(combo))</code> (pitch steps up per combo tier), <code>onWordError</code> to <code>playError</code>, and <code>onTestEnd</code> to <code>playComplete</code>.</p>
+<p style="color:var(--text-muted);margin-bottom:14px">New behaviour per profile:</p>
+<table><thead><tr><th>Profile</th><th>Key down</th><th>Key up</th><th>Correct char</th><th>Word error</th><th>Test complete</th></tr></thead><tbody><tr><td>Retro beep</td><td>—</td><td>—</td><td><code>playClick(tier)</code> exactly as today</td><td><code>playError</code></td><td><code>playComplete</code></td></tr><tr><td>Thock / Creamy / Clacky / Clicky / Typewriter</td><td>press sample (or synth)</td><td>release sample (or synth)</td><td>— (replaced by key down)</td><td><code>playError</code></td><td><code>playComplete</code></td></tr><tr><td>Off</td><td>—</td><td>—</td><td>—</td><td>—</td><td><code>playComplete</code></td></tr></tbody></table>
+<p style="color:var(--text-muted);margin-bottom:14px">Rules:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>Mechanical press/release fires for every physical key while the arena is focused, including Space, Backspace, Enter, Tab and Esc.</li><li>Auto-repeat is ignored: skip when <code>e.repeat</code> is true.</li><li>Combo tier still matters for mechanical profiles: playback rate is multiplied by <code>1 + 0.015 × tier</code> (tiers 0–3), on top of a random ±3% jitter.</li><li>"Big" keys (Space, Enter, Backspace, Shift, Tab, CapsLock) use their dedicated samples when present, otherwise the regular sample at 0.85× playback rate.</li><li>Typewriter plays a bell on Enter.</li><li>All sounds, including error and complete, go through the master gain, so volume and mute apply to everything.</li><li>Mute is honoured immediately (master gain = 0) without unloading anything.</li></ul>
+</div>
+<div class="section" id="s5"><div class="section-header"><span class="section-num">05</span><span class="section-title">Sound engine and recordings</span></div>
+<h3>Engine</h3>
+<p style="color:var(--text-muted);margin-bottom:14px">New module <code>src/audio/soundEngine.ts</code>, a singleton outside React:</p>
+<pre>type KeyPhase = "press" | "release";
+
+interface SoundEngine {
+  setProfile(id: SoundProfileId): void;   // triggers lazy sample load for that profile
+  setVolume(v: number): void;             // 0–100, master gain = (v/100)^2 × 1.4
+  setMuted(m: boolean): void;
+  key(phase: KeyPhase, code: string, tier: ComboTier): void; // mechanical profiles only
+  correctChar(tier: ComboTier): void;     // retro profile only
+  error(): void;
+  complete(): void;
+  preview(): void;                        // plays the current profile once (drawer / knob feedback)
+}</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>The <code>AudioContext</code> is created lazily on the first user gesture and resumed if suspended.</li><li>Graph: every voice → master <code>GainNode</code> → destination.</li><li>Samples are fetched and decoded with <code>decodeAudioData</code> the first time a profile is selected, then cached per profile.</li><li>If a profile's samples are missing or fail to load or decode, that profile plays its synth recipe silently. Nothing is logged, because the lint config warns on <code>console</code>.</li></ul>
+<p style="color:var(--text-muted);margin-bottom:14px">Supporting files:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li><code>src/audio/profiles.ts</code>: profile metadata (id, name, description), synth recipe, and an optional sample manifest.</li><li><code>src/audio/synth.ts</code>: the <code>noise()</code>/<code>tone()</code> voice builders and the synth recipes, ported from the v4 mockup.</li><li><code>src/hooks/useSound.ts</code>: refactored into a thin hook that pushes <code>soundProfile</code>, <code>volume</code> and <code>muted</code> from the settings store into the engine and exposes <code>correctChar</code>, <code>error</code> and <code>complete</code> to <code>useApp</code>. The <code>playClick(tier)</code> synth stays as the Retro recipe.</li></ul>
+<h3>Sample layout</h3>
+<pre>public/sounds/
+  LICENSES.md
+  thock/       press-1..4.wav  release-1..2.wav  space-press.wav  space-release.wav  enter-press.wav
+  creamy/      (same set)
+  clacky/      (same set)
+  clicky/      (same set)
+  typewriter/  (same set) + bell.wav</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">File rules:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>Mono, 44.1 kHz, 16-bit WAV.</li><li>Trimmed so the transient starts within 2 ms of the file start.</li><li>Each file ≤ 150 ms, except <code>bell.wav</code> ≤ 1 s.</li><li>Peak-normalised to −3 dBFS.</li><li>About 90 KB per profile, loaded only when that profile is selected.</li></ul>
+<h3>Sourcing process</h3>
+<ol style="padding-left:18px;color:var(--text-muted);line-height:2;font-size:13px;margin-bottom:14px"><li>Search Freesound with the licence filter set to Creative Commons 0, plus OpenGameArt CC0. Starting candidates are grcekh's HHKB Pro Hybrid recording and eklee's key presses.</li><li>Open each file's own page and confirm the licence field says CC0. A search snippet or a third-party write-up is not proof.</li><li>The user downloads the files, since Freesound requires a login.</li><li>Slice, trim, normalise and convert with <code>ffmpeg</code>, which is not installed yet (<code>brew install ffmpeg</code>).</li><li>Add one row per file to <code>public/sounds/LICENSES.md</code>: profile, file, source URL, author, licence, date verified.</li></ol>
+<div class="note">Acceptance rule: a profile switches from synth to samples only when all of its files exist <strong>and</strong> all of its <code>LICENSES.md</code> rows are filled in. Until then it ships with its synth recipe, so implementation is not blocked by sourcing.</div>
+</div>
+<div class="section" id="s6"><div class="section-header"><span class="section-num">06</span><span class="section-title">3D keyboard architecture</span></div>
+<h3>Files</h3>
+<pre>src/components/keyboard3d/
+  KeyboardScene.ts       imperative three.js scene (no React)
+  Keyboard3D.tsx         React wrapper: mounts/disposes the scene, syncs settings (lazy chunk)
+  KeyboardStage.tsx      chooses 3D vs 2D fallback, handles lazy load + Suspense + error boundary
+  keyboardBus.ts         holds the active scene so TypingArena can call press/release without importing three
+  layout.ts              75% layout rows: [code, label, units, class, shiftLabel]
+  colorways.ts           Carbon / Retro / Arctic material + lighting values
+  legendAtlas.ts         draws all legends into one 2048² canvas texture (128 px cells)
+  capabilities.ts        hasWebGL(), prefersReducedMotion()</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Dependencies: <code>three</code> (pinned exact version) and <code>@types/three</code> (dev). Addons used: <code>OrbitControls</code>, <code>RoundedBoxGeometry</code>, <code>RoomEnvironment</code>.</p>
+<h3>Scene API</h3>
+<pre>type KeyTone = "ok" | "bad";
+type StageMode = "compact" | "showcase-idle" | "showcase-running";
+
+class KeyboardScene {
+  constructor(container: HTMLElement, opts: { colorway: ColorwayId; volume: number; mode: StageMode });
+  press(code: string, tone: KeyTone): void;
+  release(code: string): void;
+  setMode(mode: StageMode): void;        // animates the camera to the framing for that mode
+  setColorway(id: ColorwayId): void;
+  setVolume(v: number): void;            // turns the knob
+  releaseAll(): void;                    // lifts every key (window blur, input blur, Meta keyup)
+  onKnobWheel: ((delta: number) =&gt; void) | null;
+  onContextLost: (() =&gt; void) | null;
+  resize(): void;
+  dispose(): void;                        // frees geometries, materials, textures, renderer, listeners
+}</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Keys are addressed by <code>KeyboardEvent.code</code>, which doesn't depend on the OS keyboard layout. Legends are QWERTY.</p>
+<h3>Geometry and look (from mockup v4)</h3>
+<ul class="spec-list" style="margin-bottom:14px"><li><strong>Layout:</strong> 75%. Function row with Esc, F1–F12, Del and the knob. Nav column with PgUp, PgDn, Home, End. Arrow cluster. 6.25u space bar.</li><li><strong>Case:</strong> a <code>RoundedBoxGeometry</code> base plus an extruded rounded-rect ring (with a hole and bevel) forming the raised bezel, and a dark recessed plate.</li><li><strong>Keycaps:</strong> <code>RoundedBoxGeometry</code>, with top vertices scaled inward (taper). Height per row is <code>[.52, .52, .48, .45, .48, .5]</code> and tilt per row is <code>[.16, .12, .05, 0, -.06, -.1]</code> rad. Geometry is cached per (width, height).</li><li><strong>Legends:</strong> one plane per key using a UV region of the shared atlas. Redrawn on colourway change.</li><li><strong>Knob:</strong> a metal cylinder with an amber indicator. Rotation = <code>135° − volume × 2.7°</code>.</li><li><strong>Lighting:</strong> hemisphere light, a key directional light with PCF soft shadows onto a shadow-only ground plane, a cool rim light, and <code>RoomEnvironment</code> through PMREM. Tone mapping is ACES Filmic.</li><li><strong>Feedback:</strong><ul class="spec-list"><li>Key down: the key moves down 0.16 units, fast.</li></ul><ul class="spec-list"><li>Key up: it springs back.</li></ul><ul class="spec-list"><li>Glow: starts at 1 and decays at 2.2/s after release, or 0.3/s while the key is held.</li></ul><ul class="spec-list"><li>Correct keys glow amber <code>#F5A623</code>; wrong keys glow red <code>#F43F5E</code>.</li></ul><ul class="spec-list"><li>Light colourways switch the glow planes to normal blending and lower the emissive strength.</li></ul></li><li><strong>Showcase idle ripple:</strong> keys within 3.2 units of a pressed key get a delayed, weaker amber glow.</li></ul>
+<h3>Colourways</h3>
+<table><thead><tr><th>Id</th><th>Case</th><th>Alphas / Mods / Accent</th><th>Exposure / Env / Sun</th></tr></thead><tbody><tr><td>carbon</td><td><code>#4a515c</code>, metal 0.9</td><td><code>#2a3038</code> / <code>#4a525e</code> / <code>#F5A623</code></td><td>1.05 / 0.8 / 2.4</td></tr><tr><td>retro</td><td><code>#bdb5a2</code>, metal 0.25</td><td><code>#ece6d8</code> / <code>#a6a292</code> / <code>#e1622a</code></td><td>0.72 / 0.45 / 1.6</td></tr><tr><td>arctic</td><td><code>#c4cad3</code>, metal 0.75</td><td><code>#f5f7fa</code> / <code>#c5ccd6</code> / <code>#2DD4BF</code></td><td>0.70 / 0.45 / 1.6</td></tr></tbody></table>
+</div>
+<div class="section" id="s7"><div class="section-header"><span class="section-num">07</span><span class="section-title">App integration</span></div>
+<h3>Where the keyboard appears</h3>
+<table><thead><tr><th><code>keyboardView</code></th><th>Idle (phase <code>idle</code>)</th><th>Running</th><th>Paused</th><th>Results</th></tr></thead><tbody><tr><td>compact</td><td>hidden (opacity-0, as today)</td><td>3D compact under the words</td><td>dimmed (opacity-10)</td><td>not shown</td></tr><tr><td>showcase</td><td>first load: start screen (title, full-width keyboard, "press enter to start"); after that: fixed compact keyboard under the words</td><td>fixed compact framing; no rotation</td><td>dimmed</td><td>not shown</td></tr><tr><td>off</td><td>none</td><td>none</td><td>none</td><td>not shown</td></tr></tbody></table>
+<p style="color:var(--text-muted);margin-bottom:14px">The results screen keeps the 2D error heatmap.</p>
+<h3>Start screen</h3>
+<ul class="spec-list" style="margin-bottom:14px"><li>Shown once per page load, only when <code>keyboardView</code> is Showcase and the phase is idle. State: <code>intro</code> in the typing store (initially <code>true</code>, not persisted). Switching to Compact or Off clears it.</li><li>Layout: the header is hidden (it fades out like it does while typing, and comes back after Enter). The keyboard wrap becomes <code>fixed</code> from the top of the page to just above the footer. A large title sits on top: the header's logo (the <code>RushMark</code> icon plus <strong>RUSH</strong>, amber <code>text-signal</code>, mono bold) scaled to <code>text-5xl</code>/<code>sm:text-7xl</code>, the keyboard stage fills the middle (full viewport width), and a "press enter to start" button plus a "drag to rotate · scroll to zoom · double-click to reset" hint (hidden on small screens) sit at the bottom. The words, quote author and shortcut hints stay in the layout but are <code>invisible</code>.</li><li>Keys: every key presses the matching 3D key with its sound and ripple, but nothing is typed. Enter (or clicking the button) clears <code>intro</code>; the words appear and the keyboard animates to the fixed compact framing. Tab, Space and Enter have their default prevented.</li><li>After a test, returning to the typing view never shows the start screen again until the page reloads.</li></ul>
+<h3>Keystroke flow</h3>
+<p style="color:var(--text-muted);margin-bottom:14px"><code>TypingArena</code>'s hidden input gets an <code>onKeyUp</code> handler next to the existing <code>onKeyDown</code>.</p>
+<p style="color:var(--text-muted);margin-bottom:14px">On key down, before any React state work:</p>
+<ol style="padding-left:18px;color:var(--text-muted);line-height:2;font-size:13px;margin-bottom:14px"><li>Skip if <code>e.repeat</code>.</li><li>Work out the tone. For a printable key, <code>bad</code> if <code>e.key !== expectedWord[currentInput.length]</code>, otherwise <code>ok</code>. Non-printable keys are <code>ok</code>.</li><li>Call <code>soundEngine.key("press", e.code, comboTier(combo))</code>.</li><li>Call <code>sceneRef.current?.press(e.code, tone)</code>.</li><li>Then run the existing <code>handleKeyDownWrapper</code> logic unchanged.</li></ol>
+<p style="color:var(--text-muted);margin-bottom:14px">On key up: <code>soundEngine.key("release", e.code, tier)</code> and <code>sceneRef.current?.release(e.code)</code>.</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><code>useApp</code> changes <code>onCorrectChar</code> to call <code>correctChar(tier)</code> (Retro only) instead of <code>playClick</code>. <code>onWordError</code> and <code>onTestEnd</code> keep calling <code>error()</code> and <code>complete()</code>.</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><code>KeyboardStage</code> replaces the direct <code>KeyboardHeatmap</code> render inside the existing <code>data-testid="live-keyboard-wrap"</code> container. The mounted scene registers itself in <code>keyboardBus</code>, and <code>TypingArena</code> calls <code>pressKey</code>/<code>releaseKey</code> from the bus. The bus only has a type import from the scene, so the main bundle never pulls in three.js.</p>
+<p style="color:var(--text-muted);margin-bottom:14px">The keyboard stage gets <code>pointer-events-auto</code> only on the start screen. In every other state the wrap is <code>pointer-events-none</code>, so the canvas never catches drags. The scene also sets <code>controls.enabled = false</code> outside <code>showcase-idle</code>, so a drag in progress stops when the start screen closes.</p>
+</div>
+<div class="section" id="s8"><div class="section-header"><span class="section-num">08</span><span class="section-title">Performance and focus</span></div>
+<ul class="spec-list" style="margin-bottom:14px"><li><strong>Render on demand:</strong> the animation loop runs only while something is moving: a key not at rest, any glow above 0, a camera move, OrbitControls damping, or auto-rotate (Showcase idle only). Otherwise the loop stops, and the next <code>press</code>, a pointer drag or a mode change restarts it. It also stops while <code>document.hidden</code>.</li><li><strong>Pixel ratio:</strong> capped at 1.5 in Compact and 2 in Showcase. The shadow map is 1024² in Compact and 2048² in Showcase.</li><li><strong>Resize:</strong> <code>resize()</code> renders synchronously after <code>setSize</code>, because <code>setSize</code> clears the canvas and waiting for the next frame shows a blank flash during the stage's height transition.</li><li><strong>Stage size:</strong> on the start screen the stage fills the space between the title and the hint (<code>h-full</code> in a <code>flex-1</code> box); everywhere else it is 240 px tall (<code>h-60</code>).</li><li><strong>Auto-fit camera (start screen):</strong> the scene stores the 8 corners of the board's bounding box around its centre, which is also the orbit target. Each frame (after any camera animation) it computes the distance at which every corner fits the view for the current polar and azimuth angles, takes the larger of that and 0.8 × the worst case over 36 azimuths at the same polar angle, adds an 8% margin, multiplies by the user's zoom (0.8–1.8, wheel steps of 1.1×) and eases the camera toward it. Rotating up, down or around therefore never clips the keyboard, and its size changes by at most 25% during auto-rotate. OrbitControls' own zoom is off; double-click and mode changes reset zoom to 1. Resizing on the start screen refits the distance without resetting the angle.</li><li><strong>Glow planes:</strong> hidden (<code>visible = false</code>) while a key's glow is 0, so idle frames skip them.</li><li><strong>WebGL probe:</strong> <code>hasWebGL()</code> runs once per session and releases its probe context.</li><li><strong>Lazy loading:</strong> <code>Keyboard3D</code> is loaded with <code>React.lazy</code>. The chunk starts loading when the typing arena mounts with <code>keyboardView !== "off"</code>. While it loads, the 2D keyboard is shown.</li><li><strong>Latency:</strong> sound and scene calls run synchronously on key down, before React state updates. Target: no measurable increase in keydown-to-render time compared with today.</li><li><strong>Focus:</strong><ul class="spec-list"><li>The canvas has <code>tabIndex=-1</code>.</li></ul><ul class="spec-list"><li>Clicking or dragging the canvas bubbles to the arena's existing click handler, which refocuses the hidden input (and resumes a paused test).</li></ul><ul class="spec-list"><li>The existing <code>onBlur</code> refocus stays as a safety net.</li></ul></li><li><strong>Mouse-move pause:</strong> any mouse movement during a running test pauses it (<code>useApp</code>), including over the keyboard, which is not interactive while typing. Clicking the arena resumes.</li><li><strong>Scroll:</strong> the wheel zooms only on the start screen; over the knob it changes the volume instead. Everywhere else the canvas ignores pointer input, so the page scrolls normally.</li></ul>
+</div>
+<div class="section" id="s9"><div class="section-header"><span class="section-num">09</span><span class="section-title">Fallbacks</span></div>
+<table><thead><tr><th>Condition</th><th>Result</th></tr></thead><tbody><tr><td>No WebGL (<code>hasWebGL()</code> false)</td><td>2D <code>KeyboardHeatmap</code> live variant; Showcase behaves like Compact</td></tr><tr><td><code>prefers-reduced-motion: reduce</code></td><td>2D <code>KeyboardHeatmap</code>; sounds unaffected</td></tr><tr><td>3D chunk fails to load</td><td>2D keyboard for the rest of the session. The app adds no log, though React's default error reporting may still print the caught error</td></tr><tr><td>WebGL context lost</td><td>dispose the scene, switch to 2D for the session (module-level flag survives typing ↔ results remounts)</td></tr><tr><td>A key's keyup never arrives (Cmd held on macOS, focus moved to a modal)</td><td>all keys are released on hidden-input blur, on Meta keyup and on window blur</td></tr><tr><td>Persisted settings hold an unknown value</td><td>the store's persist <code>merge</code> resets that field to its default</td></tr><tr><td>Samples missing or undecodable</td><td>that profile uses its synth recipe</td></tr><tr><td><code>AudioContext</code> unavailable</td><td>silent; no errors thrown</td></tr></tbody></table>
+<div class="note">The 2D fallback keeps its current <code>aria-label="live typing keyboard"</code>, <code>data-key</code>, <code>data-active</code> and <code>data-tone</code> attributes. jsdom has no WebGL, so the existing <code>TypingArena.test.tsx</code> tests run against the fallback and keep passing.</div>
+</div>
+<div class="section" id="s10"><div class="section-header"><span class="section-num">10</span><span class="section-title">Verification</span></div>
+<ul class="spec-list" style="margin-bottom:14px"><li><code>pnpm test</code>: the existing suite passes. No new tests unless the user asks.</li><li><code>pnpm type:check</code>, <code>pnpm lint</code> and <code>pnpm prettier:check</code> are clean.</li><li>Headless Chrome screenshots (SwiftShader) of the start screen (default, top-down, low and side angles, at 1400×900 and 390×844), the view after Enter, and typing, in all three colourways. Check the light colourways for washout and that no angle clips the keyboard.</li><li>Manual checks:<ul class="spec-list"><li>Each sound profile, volume, mute and the knob wheel.</li></ul><ul class="spec-list"><li>Rotating and double-click reset work on the start page; the keyboard ignores the mouse while typing.</li></ul><ul class="spec-list"><li>Page scroll works during a test.</li></ul><ul class="spec-list"><li>Reduced-motion and no-WebGL fallbacks.</li></ul></li><li>Bundle: confirm three.js is in a separate lazy chunk and record its gzipped size.</li></ul>
+</div>
+<div class="section" id="s11"><div class="section-header"><span class="section-num">11</span><span class="section-title">Out of scope and risks</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px">Out of scope:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>RGB lighting modes beyond the reactive glow</li><li>Exploded case view and switch inspection</li><li>Other layouts (ISO, 60%, full-size) and non-QWERTY legends</li><li>A 3D version of the results-screen heatmap</li><li>WebGPU</li></ul>
+<p style="color:var(--text-muted);margin-bottom:14px">Risks:</p>
+<table><thead><tr><th>Risk</th><th>Mitigation</th></tr></thead><tbody><tr><td>Not enough verified CC0 recordings</td><td>Synth fallback per profile; profiles switch individually</td></tr><tr><td>GPU cost on low-end machines</td><td>Render on demand, capped pixel ratio, Off view, 2D fallback</td></tr><tr><td>Input latency regression</td><td>Synchronous calls before React work; no React re-render per keystroke</td></tr><tr><td>three.js bundle size</td><td>Lazy chunk, loaded only when the keyboard is shown</td></tr></tbody></table>
+</div>
+
+  </main>
+</div>
+
+<script>
+  function setScheme(s) {
+    document.documentElement.setAttribute('data-scheme', s);
+    document.querySelectorAll('.theme-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.s === s);
+    });
+    localStorage.setItem('doc-scheme', s);
+  }
+  // Restore saved theme preference
+  const saved = localStorage.getItem('doc-scheme');
+  const preferred = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-scheme', preferred);
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.theme-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.s === preferred);
+    });
+  });
+
+  // Desktop sidebar collapse
+  function toggleSidebar() {
+    const collapsed = document.body.classList.toggle('sidebar-collapsed');
+    document.getElementById('sidebarCollapseBtn').textContent = collapsed ? '›' : '‹';
+    localStorage.setItem('sidebar-collapsed', collapsed);
+  }
+  if (localStorage.getItem('sidebar-collapsed') === 'true') {
+    document.body.classList.add('sidebar-collapsed');
+    document.getElementById('sidebarCollapseBtn').textContent = '›';
+  }
+
+  // Mobile drawer
+  function toggleMobileNav() {
+    document.querySelector('.sidebar').classList.toggle('open');
+    document.getElementById('backdrop').classList.toggle('open');
+  }
+  function closeMobileNav() {
+    document.querySelector('.sidebar').classList.remove('open');
+    document.getElementById('backdrop').classList.remove('open');
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMobileNav(); });
+</script>
+</body>
+</html>

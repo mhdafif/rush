@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 
+import { soundEngine } from "../audio/soundEngine";
 import type { Phase, WordState } from "../hooks/useTypingEngine";
 import type { CaretStyle } from "../store/settings/ISettingsStore";
 import useSettingsStore from "../store/settings/settingsStore";
 import useTypingStore from "../store/typing/typingStore";
+import { comboTier } from "../utils/comboTier";
+import {
+  type BusTone,
+  pressKey,
+  releaseAllKeys,
+  releaseKey,
+} from "./keyboard3d/keyboardBus";
 
 /*=== Props ===*/
 
@@ -13,6 +21,7 @@ export interface TypingArenaProps {
   currentInput: string;
   currentIndex: number;
   lockedInputs: Record<number, string>;
+  combo: number;
   handleKeyDown: (e: React.KeyboardEvent) => void;
   phase: Phase;
 }
@@ -23,8 +32,9 @@ export function useTypingArena({
   currentInput,
   currentIndex,
   lockedInputs: _lockedInputs,
+  combo,
   handleKeyDown,
-  phase: _phase,
+  phase,
 }: TypingArenaProps) {
   /*=== Store ===*/
 
@@ -34,6 +44,9 @@ export function useTypingArena({
   const timeDisplay = useTypingStore((s) => s.timeDisplay);
   const quoteAuthor = useTypingStore((s) => s.quoteAuthor);
   const caretStyle = useSettingsStore((s) => s.caretStyle) as CaretStyle;
+  const keyboardView = useSettingsStore((s) => s.keyboardView);
+  const intro = useTypingStore((s) => s.intro);
+  const showIntro = intro && keyboardView === "showcase" && phase === "idle";
 
   const onTabReset = useTypingStore((s) => s._onRetry);
   const onNew = useTypingStore((s) => s._onNew);
@@ -51,6 +64,11 @@ export function useTypingArena({
     return () => clearTimeout(t);
   }, []);
 
+  useEffect(() => {
+    if (intro && keyboardView !== "showcase")
+      useTypingStore.getState().setState("intro", false);
+  }, [intro, keyboardView]);
+
   /*=== Handler ===*/
 
   const setIsPaused = (v: boolean) =>
@@ -58,6 +76,11 @@ export function useTypingArena({
 
   const handleResume = () => {
     setIsPaused(false);
+    inputRef.current?.focus();
+  };
+
+  const dismissIntro = () => {
+    useTypingStore.getState().setState("intro", false);
     inputRef.current?.focus();
   };
 
@@ -70,6 +93,27 @@ export function useTypingArena({
   };
 
   const handleKeyDownWrapper = (e: React.KeyboardEvent) => {
+    if (showIntro) {
+      if (!e.repeat) {
+        soundEngine.key("press", e.code, 0);
+        pressKey(e.code, "ok");
+      }
+      if (e.key === "Enter" || e.key === "Tab" || e.key === " ")
+        e.preventDefault();
+      if (e.key === "Enter" && !e.repeat) dismissIntro();
+      return;
+    }
+    if (!e.repeat) {
+      const expected = words[currentIndex] ?? "";
+      const tone: BusTone =
+        e.key.length === 1 &&
+        e.key !== " " &&
+        e.key !== expected[currentInput.length]
+          ? "bad"
+          : "ok";
+      soundEngine.key("press", e.code, comboTier(combo));
+      pressKey(e.code, tone);
+    }
     if (e.key === "Tab") {
       e.preventDefault();
       if (isPaused) onTabReset?.();
@@ -85,6 +129,12 @@ export function useTypingArena({
       return;
     }
     handleKeyDown(e);
+  };
+
+  const handleKeyUpWrapper = (e: React.KeyboardEvent) => {
+    soundEngine.key("release", e.code, comboTier(combo));
+    releaseKey(e.code);
+    if (e.key === "Meta") releaseAllKeys();
   };
 
   const expectedWord = words[currentIndex] ?? "";
@@ -118,6 +168,9 @@ export function useTypingArena({
     timeDisplay,
     quoteAuthor,
     caretStyle,
+    keyboardView,
+    showIntro,
+    dismissIntro,
     activeKeys,
     wrongKeys,
     onTabReset,
@@ -125,6 +178,7 @@ export function useTypingArena({
     handleResume,
     handleArenaClick,
     handleKeyDownWrapper,
+    handleKeyUpWrapper,
     setIsPaused,
   };
 }

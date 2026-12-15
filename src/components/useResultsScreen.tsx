@@ -7,6 +7,7 @@ export function useResultsScreen() {
   const testResult = useTypingStore((s) => s.testResult);
   const history = useSettingsStore((s) => s.history);
   const best = useSettingsStore((s) => s.best);
+  const lastUnlocked = useTypingStore((s) => s.lastUnlocked);
   const onRetry = useTypingStore((s) => s._onRetry);
   const onNew = useTypingStore((s) => s._onNew);
 
@@ -16,6 +17,7 @@ export function useResultsScreen() {
     testResult,
     history,
     best,
+    lastUnlocked,
     onRetry,
     onNew,
   };

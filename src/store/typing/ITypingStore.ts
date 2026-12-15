@@ -12,12 +12,14 @@ export interface ITypingState {
   words: string[];
   quoteAuthor: string | undefined;
   isPaused: boolean;
+  intro: boolean;
   testResult: TestResult | null;
   wpm: number;
   accuracy: number;
   timeDisplay: string;
   resetKey: number;
   isDrawerOpen: boolean;
+  lastUnlocked: string[];
   // Registered handlers (set by useApp on mount)
   _onVisualModeChange: ((vm: VisualMode) => void) | null;
   _onDurationChange: ((d: number) => void) | null;

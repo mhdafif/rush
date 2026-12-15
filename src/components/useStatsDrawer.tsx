@@ -9,6 +9,8 @@ export function useStatsDrawer() {
   const isOpen = useTypingStore((s) => s.isDrawerOpen);
   const history = useSettingsStore((s) => s.history);
   const best = useSettingsStore((s) => s.best);
+  const lifetime = useSettingsStore((s) => s.lifetime);
+  const unlocked = useSettingsStore((s) => s.unlocked);
 
   /*=== UseState ===*/
 
@@ -32,6 +34,8 @@ export function useStatsDrawer() {
     onClose,
     history,
     best,
+    lifetime,
+    unlocked,
     showHistory,
     setShowHistory,
     chartData,

@@ -11,6 +11,7 @@ const baseProps = {
   currentInput: "he",
   currentIndex: 0,
   lockedInputs: {},
+  combo: 0,
   handleKeyDown: () => {},
 };
 
@@ -31,14 +32,6 @@ describe("TypingArena live keyboard", () => {
     expect(
       container.querySelector('[data-key="a"][data-active="true"]')
     ).not.toBeInTheDocument();
-  });
-
-  it("fades the live typing keyboard out outside the running phase", () => {
-    useTypingStore.getState().setState("isPaused", false);
-    render(<TypingArena {...baseProps} phase="idle" />);
-
-    const keyboard = screen.getByTestId("live-keyboard-wrap");
-    expect(keyboard.className).toContain("opacity-0");
   });
 
   it("dims the live typing keyboard with the same pause transition timing", () => {
@@ -63,5 +56,30 @@ describe("TypingArena live keyboard", () => {
     expect(
       container.querySelector('[data-key="a"][data-tone="wrong"]')
     ).toBeInTheDocument();
+  });
+});
+
+describe("TypingArena combo meter", () => {
+  it("hides combo below the display threshold", () => {
+    useTypingStore.getState().setState("isPaused", false);
+    render(<TypingArena {...baseProps} combo={4} phase="running" />);
+    expect(screen.queryByText("combo")).not.toBeInTheDocument();
+  });
+
+  it("shows combo count once threshold reached", () => {
+    useTypingStore.getState().setState("isPaused", false);
+    render(<TypingArena {...baseProps} combo={5} phase="running" />);
+    expect(screen.getByText("combo")).toBeInTheDocument();
+    expect(screen.getByText("×5")).toBeInTheDocument();
+  });
+
+  it("applies signal styling at tier 2 and glow at tier 3", () => {
+    useTypingStore.getState().setState("isPaused", false);
+    const { rerender } = render(
+      <TypingArena {...baseProps} combo={15} phase="running" />
+    );
+    expect(screen.getByText("×15").className).toContain("text-signal");
+    rerender(<TypingArena {...baseProps} combo={30} phase="running" />);
+    expect(screen.getByText("×30").className).toContain("text-glow");
   });
 });

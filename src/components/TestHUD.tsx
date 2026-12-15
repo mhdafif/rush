@@ -1,4 +1,5 @@
 // src/components/TestHUD.tsx
+import { COMBO_DISPLAY_THRESHOLD, comboTier } from "../utils/comboTier";
 
 interface LiveStatsProps {
   wpm: number;
@@ -7,6 +8,7 @@ interface LiveStatsProps {
   mode: string;
   isPaused: boolean;
   visible: boolean;
+  combo: number;
 }
 
 export function LiveStats({
@@ -16,6 +18,7 @@ export function LiveStats({
   mode,
   isPaused,
   visible,
+  combo,
 }: LiveStatsProps) {
   return (
     <div
@@ -58,6 +61,25 @@ export function LiveStats({
           {timeDisplay}
         </span>
       </div>
+      {combo >= COMBO_DISPLAY_THRESHOLD && (
+        <div className="flex items-center">
+          <span className="text-text-muted mr-2 text-xs tracking-widest uppercase">
+            combo
+          </span>
+          <span
+            key={combo}
+            className={`inline-block w-10 text-right font-bold tabular-nums ${
+              comboTier(combo) >= 3
+                ? "text-signal text-glow combo-pulse"
+                : comboTier(combo) === 2
+                  ? "text-signal"
+                  : "text-text-muted"
+            }`}
+          >
+            ×{combo}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

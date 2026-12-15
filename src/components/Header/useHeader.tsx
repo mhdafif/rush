@@ -19,6 +19,8 @@ export function useHeader() {
   const phase = useTypingStore((s) => s.phase);
   const isPaused = useTypingStore((s) => s.isPaused);
   const isDrawerOpen = useTypingStore((s) => s.isDrawerOpen);
+  const intro = useTypingStore((s) => s.intro);
+  const keyboardView = useSettingsStore((s) => s.keyboardView);
   const onVisualModeChange = useTypingStore((s) => s._onVisualModeChange);
   const onDurationChange = useTypingStore((s) => s._onDurationChange);
   const onLangChange = useTypingStore((s) => s._onLangChange);
@@ -34,7 +36,8 @@ export function useHeader() {
   // Header recedes and goes inert whenever it would otherwise sit on top of
   // a modal-like surface (stats drawer, mode settings) — same treatment it
   // already gets while actively typing.
-  const hideChrome = isTyping || isDrawerOpen || configOpen;
+  const showIntro = intro && keyboardView === "showcase" && phase === "idle";
+  const hideChrome = isTyping || isDrawerOpen || configOpen || showIntro;
 
   const handleToggleStatsDrawer = () => {
     useTypingStore.getState().setState("isDrawerOpen", !isDrawerOpen);

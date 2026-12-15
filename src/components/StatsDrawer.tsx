@@ -10,8 +10,35 @@ import {
 import { Drawer } from "vaul";
 
 import { tokens } from "../design/tokens";
+import { ACHIEVEMENTS } from "../utils/achievements";
+import { cn } from "../utils/utils";
 import { DrawerOverlay } from "./ui/drawer";
 import { useStatsDrawer } from "./useStatsDrawer";
+
+function formatTime(sec: number) {
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  if (m < 60) return `${m}m`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+interface LifetimeStatProps {
+  label: string;
+  value: string | number;
+}
+
+function LifetimeStat({ label, value }: LifetimeStatProps) {
+  return (
+    <div className="flex items-baseline justify-between">
+      <span className="text-text-muted font-mono text-[10px] tracking-wider uppercase">
+        {label}
+      </span>
+      <span className="text-text-primary font-mono text-sm font-bold tabular-nums">
+        {value}
+      </span>
+    </div>
+  );
+}
 
 export function StatsDrawer() {
   /*=== Store ===*/
@@ -21,6 +48,8 @@ export function StatsDrawer() {
     onClose,
     history,
     best,
+    lifetime,
+    unlocked,
     showHistory,
     setShowHistory,
     chartData,
@@ -57,9 +86,9 @@ export function StatsDrawer() {
             </button>
           </div>
 
-          <div className="flex-1 space-y-6 overflow-y-auto px-5 py-4">
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-4">
             {/* Personal Best */}
-            <div>
+            <div className="shrink-0">
               <div className="text-text-muted mb-3 font-mono text-[10px] tracking-widest uppercase">
                 Personal Best
               </div>
@@ -87,9 +116,64 @@ export function StatsDrawer() {
               )}
             </div>
 
+            {/* Lifetime */}
+            <div className="shrink-0">
+              <div className="text-text-muted mb-3 font-mono text-[10px] tracking-widest uppercase">
+                Lifetime
+              </div>
+              <div className="border-line bg-panel grid grid-cols-2 gap-x-5 gap-y-2 rounded-lg border px-4 py-3">
+                <LifetimeStat label="tests" value={lifetime.tests} />
+                <LifetimeStat label="words" value={lifetime.words} />
+                <LifetimeStat
+                  label="time"
+                  value={formatTime(lifetime.timeSec)}
+                />
+                <LifetimeStat label="combo" value={`×${lifetime.bestCombo}`} />
+              </div>
+            </div>
+
+            {/* Achievements */}
+            <div className="flex min-h-32 flex-1 flex-col">
+              <div className="text-text-muted mb-3 shrink-0 font-mono text-[10px] tracking-widest uppercase">
+                Achievements ·{" "}
+                {`${Object.keys(unlocked).length}/${ACHIEVEMENTS.length}`}
+              </div>
+              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+                {ACHIEVEMENTS.map((a) => {
+                  const ts = unlocked[a.id];
+                  return (
+                    <div
+                      key={a.id}
+                      className={`border-line/60 bg-panel rounded-lg border px-3 py-2.5 ${
+                        ts ? "" : "opacity-50"
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between">
+                        <span
+                          className={`font-mono text-xs font-bold ${
+                            ts ? "text-signal" : "text-text-muted"
+                          }`}
+                        >
+                          {a.name}
+                        </span>
+                        {ts && (
+                          <span className="text-text-muted font-mono text-[10px]">
+                            {new Date(ts).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-text-muted mt-0.5 font-mono text-[10px]">
+                        {a.description}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Trend Chart */}
             {chartData.length >= 2 && (
-              <div>
+              <div className="shrink-0">
                 <div className="text-text-muted mb-3 font-mono text-[10px] tracking-widest uppercase">
                   Trend
                 </div>
@@ -170,10 +254,15 @@ export function StatsDrawer() {
             )}
 
             {/* History section with toggle */}
-            <div>
+            <div
+              className={cn(
+                "flex flex-col",
+                showHistory && history.length > 0 && "min-h-32 flex-1"
+              )}
+            >
               <button
                 onClick={() => setShowHistory((h) => !h)}
-                className="group mb-3 flex w-full cursor-pointer items-center justify-between"
+                className="group mb-3 flex w-full shrink-0 cursor-pointer items-center justify-between"
               >
                 <div className="text-text-muted group-hover:text-text-primary font-mono text-[10px] tracking-widest uppercase transition-colors">
                   Recent Tests
@@ -190,7 +279,7 @@ export function StatsDrawer() {
                       No history yet.
                     </div>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
                       {history.map((entry, i) => (
                         <div
                           key={entry.id}

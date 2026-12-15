@@ -16,7 +16,7 @@ It's built and served via [Nixpacks](https://nixpacks.com), with
    script and in `nixpacks.toml`). Dokploy's built-in Traefik issues the
    Let's Encrypt cert and handles routing — nothing else to configure.
 4. Deploy. Under the hood this runs, in order:
-   - `corepack enable && pnpm install --frozen-lockfile`
+   - `pnpm install --frozen-lockfile --prod=false`
    - `pnpm build` (→ `vite build` → static output in `dist/`)
    - `pnpm start` (→ `serve -s dist -l 3000`)
 5. Future updates: push to the connected branch, or hit **Redeploy** in
@@ -41,8 +41,21 @@ check) at `http://localhost:3000`.
 
 - **`nixpacks.toml`** pins the three phases explicitly instead of leaning on
   Nixpacks' auto-detection, so the build can't silently change behavior later:
-  install (`pnpm install --frozen-lockfile`) → build (`pnpm build`) → start
-  (`pnpm start`).
+  install (`pnpm install --frozen-lockfile --prod=false`) → build
+  (`pnpm build`) → start (`pnpm start`).
+- **`--prod=false` on install is required.** Nixpacks sets
+  `NODE_ENV=production` during the build, which makes pnpm skip
+  `devDependencies` — but the whole build toolchain (`vite`, `tailwindcss`,
+  `typescript`) lives there, and prod-only installs with `--frozen-lockfile`
+  can fail the install phase outright on pnpm 9+. `--prod=false` forces a
+  full install so the build has its tools.
+- **`packageManager: pnpm@10.33.0`** is pinned in `package.json` because the
+  lockfile is `lockfileVersion: '9.0'` (pnpm 9/10 format) — an older pnpm
+  (e.g. pnpm 8 from a stale nixpkgs snapshot) can't read it and
+  `--frozen-lockfile` then exits 1. If the nixpkgs `pnpm` ever regresses,
+  switch the install phase to corepack
+  (`corepack enable --install-directory /usr/local/bin && corepack prepare
+pnpm@10.33.0 --activate`, with `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`).
 - **`serve` is a real dependency, not a devDependency.** `vite preview` was
   the obvious first choice (it's already bundled with Vite, zero extra
   packages) but Vite itself is a devDependency — if Nixpacks' production

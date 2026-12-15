@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en" data-scheme="auto">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RUSH Typing Engine — Technical Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700;900&family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ── THEME: DARK (zinc-950 + orange) ───────────────────────────── */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-scheme="light"]) {
+      --bg:        #09090b;
+      --bg-card:   #18181b;
+      --border:    #27272a;
+      --border-dim:#1c1c1f;
+      --text:      #d4d4d8;
+      --text-muted:#71717a;
+      --text-dim:  #52525b;
+      --text-vdim: #3f3f46;
+      --accent:    #f97316;
+      --accent-6:  #ea580c;
+      --accent-9:  #7c2d12;
+      --accent-bg: rgba(234,88,12,0.08);
+      --accent-bd: rgba(234,88,12,0.25);
+      --red:       #ef4444;
+      --red-lt:    #f87171;
+      --green:     #4ade80;
+      --sidebar-bg:#111113;
+      --pre-bg:    #09090b;
+      --kbd-bg:    #18181b;
+      --kbd-border:#3f3f46;
+      --dot-color: rgba(234,88,12,0.04);
+      --glow:      0 0 20px rgba(234,88,12,0.3);
+    }
+  }
+
+  /* ── THEME: LIGHT (slate-50 + teal) ────────────────────────────── */
+  @media (prefers-color-scheme: light) {
+    :root:not([data-scheme="dark"]) {
+      --bg:        #f8fafc;
+      --bg-card:   #ffffff;
+      --border:    #e2e8f0;
+      --border-dim:#f1f5f9;
+      --text:      #1e293b;
+      --text-muted:#64748b;
+      --text-dim:  #94a3b8;
+      --text-vdim: #cbd5e1;
+      --accent:    #14b8a6;
+      --accent-6:  #0d9488;
+      --accent-9:  #134e4a;
+      --accent-bg: rgba(20,184,166,0.08);
+      --accent-bd: rgba(20,184,166,0.25);
+      --red:       #ef4444;
+      --red-lt:    #f87171;
+      --green:     #22c55e;
+      --sidebar-bg:#f1f5f9;
+      --pre-bg:    #f8fafc;
+      --kbd-bg:    #f1f5f9;
+      --kbd-border:#e2e8f0;
+      --dot-color: rgba(20,184,166,0.05);
+      --glow:      none;
+    }
+  }
+
+  /* ── FORCED DARK (overrides system) ────────────────────────────── */
+  :root[data-scheme="dark"] {
+    --bg:        #09090b;
+    --bg-card:   #18181b;
+    --border:    #27272a;
+    --border-dim:#1c1c1f;
+    --text:      #d4d4d8;
+    --text-muted:#71717a;
+    --text-dim:  #52525b;
+    --text-vdim: #3f3f46;
+    --accent:    #f97316;
+    --accent-6:  #ea580c;
+    --accent-9:  #7c2d12;
+    --accent-bg: rgba(234,88,12,0.08);
+    --accent-bd: rgba(234,88,12,0.25);
+    --red:       #ef4444;
+    --red-lt:    #f87171;
+    --green:     #4ade80;
+    --sidebar-bg:#111113;
+    --pre-bg:    #09090b;
+    --kbd-bg:    #18181b;
+    --kbd-border:#3f3f46;
+    --dot-color: rgba(234,88,12,0.04);
+    --glow:      0 0 20px rgba(234,88,12,0.3);
+  }
+
+  /* ── FORCED LIGHT (overrides system) ───────────────────────────── */
+  :root[data-scheme="light"] {
+    --bg:        #f8fafc;
+    --bg-card:   #ffffff;
+    --border:    #e2e8f0;
+    --border-dim:#f1f5f9;
+    --text:      #1e293b;
+    --text-muted:#64748b;
+    --text-dim:  #94a3b8;
+    --text-vdim: #cbd5e1;
+    --accent:    #14b8a6;
+    --accent-6:  #0d9488;
+    --accent-9:  #134e4a;
+    --accent-bg: rgba(20,184,166,0.08);
+    --accent-bd: rgba(20,184,166,0.25);
+    --red:       #ef4444;
+    --red-lt:    #f87171;
+    --green:     #22c55e;
+    --sidebar-bg:#f1f5f9;
+    --pre-bg:    #f8fafc;
+    --kbd-bg:    #f1f5f9;
+    --kbd-border:#e2e8f0;
+    --dot-color: rgba(20,184,166,0.05);
+    --glow:      none;
+  }
+
+  :root { --sidebar-w: 220px; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+    background-image: radial-gradient(circle, var(--dot-color) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  .theme-switcher {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 100;
+    display: flex;
+    gap: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 8px;
+  }
+  .theme-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  .theme-btn:hover { transform: scale(1.15); }
+  .theme-btn.active { border-color: var(--accent); }
+  .theme-btn[data-s="dark"]  { background: #09090b; outline: 1px solid #3f3f46; outline-offset: 1px; }
+  .theme-btn[data-s="light"] { background: #f8fafc; outline: 1px solid #e2e8f0; outline-offset: 1px; }
+
+  .layout { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    width: var(--sidebar-w);
+    height: 100vh;
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--border-dim);
+    padding: 28px 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 10;
+    transition: width 0.25s ease, transform 0.25s ease;
+  }
+
+  body.sidebar-collapsed { --sidebar-w: 0px; }
+  body.sidebar-collapsed .sidebar { border-right: none; }
+
+  .sidebar-collapse-btn {
+    position: fixed;
+    top: 14px;
+    left: var(--sidebar-w);
+    z-index: 30;
+    width: 28px;
+    height: 28px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    font-size: 14px;
+    cursor: pointer;
+    transition: left 0.25s ease, color 0.15s, background 0.15s;
+    transform: translateX(8px);
+  }
+  .sidebar-collapse-btn:hover { color: var(--accent); background: var(--accent-bg); }
+
+  .mobile-menu-btn {
+    display: none;
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 60;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.15s, background 0.15s;
+  }
+  .mobile-menu-btn:hover { color: var(--accent); background: var(--accent-bg); }
+
+  .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 40;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .sidebar-backdrop.open { opacity: 1; }
+  .sidebar-logo {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 900;
+    font-size: 18px;
+    color: var(--accent-6);
+    text-shadow: var(--glow);
+    padding: 0 20px 24px;
+    border-bottom: 1px solid var(--border-dim);
+    display: block;
+    letter-spacing: -0.02em;
+  }
+  .sidebar-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    font-weight: 400;
+    display: block;
+    margin-top: 3px;
+    letter-spacing: 0.05em;
+  }
+  .nav-section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-vdim);
+    padding: 20px 20px 8px;
+  }
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 20px;
+    font-size: 13px;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 0.15s, background 0.15s;
+    cursor: pointer;
+  }
+  .nav-link:hover { color: var(--accent); background: var(--accent-bg); }
+  .nav-link .num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text-vdim);
+    min-width: 16px;
+  }
+
+  .page-header { margin-bottom: 40px; }
+  .page-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .page-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2.4rem;
+    font-weight: 900;
+    color: var(--accent-6);
+    text-shadow: var(--glow);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    margin-bottom: 10px;
+  }
+  .page-meta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .meta-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 3px 10px;
+  }
+
+  .section { margin-bottom: 48px; scroll-margin-top: 24px; }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-dim);
+  }
+  .section-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    border-radius: 5px;
+    padding: 2px 8px;
+    min-width: 32px;
+    text-align: center;
+  }
+  .section-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .new-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    border-radius: 4px;
+    padding: 1px 6px;
+    letter-spacing: 0.1em;
+  }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 14px;
+  }
+  .card-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .card-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  thead tr { background: var(--sidebar-bg); }
+  th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    padding: 9px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border-dim);
+    color: var(--text-muted);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--accent-bg); }
+  td code { color: var(--accent); }
+  .td-green { color: var(--green); }
+  .td-red { color: var(--red-lt); }
+
+  pre {
+    background: var(--pre-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--text-muted);
+    overflow-x: auto;
+    margin-bottom: 14px;
+  }
+  .kw  { color: var(--accent); }
+  .fn  { color: var(--accent-6); }
+  .str { color: var(--green); }
+  .cm  { color: var(--text-vdim); }
+  .num { color: #60a5fa; }
+  .tp  { color: #c084fc; }
+
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    border: 1px solid var(--accent-bd);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+
+  .file-tree {
+    background: var(--pre-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 2;
+  }
+  .ft-dir  { color: var(--accent); }
+  .ft-file { color: var(--text-muted); }
+  .ft-cm   { color: var(--text-vdim); }
+  .ft-new  { color: var(--accent); font-weight: 700; }
+
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 16px;
+    background: var(--pre-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 14px;
+  }
+  .flow-state {
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .flow-state.idle    { border: 1px solid var(--text-vdim); color: var(--text-dim); }
+  .flow-state.running { border: 1px solid var(--accent-bd); color: var(--accent); background: var(--accent-bg); }
+  .flow-state.paused  { border: 1px solid rgba(239,68,68,0.4); color: var(--red-lt); background: rgba(239,68,68,0.06); }
+  .flow-arrow { color: var(--accent); font-size: 13px; }
+  .flow-label { color: var(--text-dim); font-size: 10px; white-space: nowrap; }
+
+  kbd {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background: var(--kbd-bg);
+    border: 1px solid var(--kbd-border);
+    border-bottom: 2px solid var(--kbd-border);
+    border-radius: 5px;
+    padding: 2px 7px;
+    color: var(--text-muted);
+  }
+
+  .note {
+    background: var(--accent-bg);
+    border-left: 3px solid var(--accent-6);
+    border-radius: 0 7px 7px 0;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+
+  hr { border: none; border-top: 1px solid var(--border-dim); margin: 32px 0; }
+
+  h3 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 20px 0 10px;
+  }
+
+  p { margin-bottom: 12px; color: var(--text-muted); }
+  p strong { color: var(--text); }
+
+  ul.spec-list { padding-left: 18px; color: var(--text-muted); line-height: 2; font-size: 13px; margin-bottom: 14px; }
+  ul.spec-list li strong { color: var(--text); }
+
+  .main { margin-left: var(--sidebar-w); padding: 48px 48px 80px; max-width: 900px; transition: margin-left 0.25s ease; }
+
+  @media (max-width: 768px) {
+    .sidebar {
+      display: block;
+      transform: translateX(-100%);
+      width: 260px;
+      z-index: 50;
+      transition: transform 0.25s ease;
+    }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-backdrop { display: block; }
+    .sidebar-collapse-btn { display: none; }
+    .mobile-menu-btn { display: flex; }
+    .main { margin-left: 0; padding: 24px 20px 60px; transition: none; }
+    .card-grid-2, .card-grid-3 { grid-template-columns: 1fr; }
+    .swatches { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<button class="mobile-menu-btn" onclick="toggleMobileNav()" aria-label="Open menu">☰</button>
+<div class="sidebar-backdrop" id="backdrop" onclick="closeMobileNav()"></div>
+<button class="sidebar-collapse-btn" id="sidebarCollapseBtn" onclick="toggleSidebar()" aria-label="Toggle sidebar">‹</button>
+
+<div class="theme-switcher">
+  <div class="theme-btn" data-s="dark"  title="Dark"  onclick="setScheme('dark')"></div>
+  <div class="theme-btn" data-s="light" title="Light" onclick="setScheme('light')"></div>
+</div>
+
+<div class="layout">
+
+  <nav class="sidebar">
+    <span class="sidebar-logo">
+      RUSH Engine
+      <span class="sidebar-sub">Technical Reference · v1.0 · 2026-07-10</span>
+    </span>
+    <div class="nav-section-label">Contents</div>
+    <a class="nav-link" href="#s1"><span class="num">01</span> Overview</a>
+    <a class="nav-link" href="#s2"><span class="num">02</span> Modes &amp; Word Generation</a>
+    <a class="nav-link" href="#s3"><span class="num">03</span> Test Lifecycle</a>
+    <a class="nav-link" href="#s4"><span class="num">04</span> Keystroke Handling</a>
+    <a class="nav-link" href="#s5"><span class="num">05</span> Word Commit &amp; Scoring</a>
+    <a class="nav-link" href="#s6"><span class="num">06</span> Timer &amp; Countdown</a>
+    <a class="nav-link" href="#s7"><span class="num">07</span> Pause &amp; Focus</a>
+    <a class="nav-link" href="#s8"><span class="num">08</span> Stats Math</a>
+    <a class="nav-link" href="#s9"><span class="num">09</span> Test End &amp; Persistence</a>
+    <a class="nav-link" href="#s10"><span class="num">10</span> Rendering &amp; Caret</a>
+    <a class="nav-link" href="#s11"><span class="num">11</span> Sound &amp; Heatmap</a>
+    <a class="nav-link" href="#s12"><span class="num">12</span> Quirks &amp; Edge Cases</a>
+    <a class="nav-link" href="#s13"><span class="num">13</span> File Map</a>
+  </nav>
+
+  <main class="main">
+
+    <div class="page-header">
+      <div class="page-label">Technical Reference</div>
+      <div class="page-title">RUSH Typing Engine Internals</div>
+      <div class="page-meta">
+        <span class="meta-badge">React 19</span>
+        <span class="meta-badge">Zustand 5</span>
+        <span class="meta-badge">TypeScript</span>
+        <span class="meta-badge">2026-07-10</span>
+      </div>
+    </div>
+
+    <!-- ============ 01 OVERVIEW ============ -->
+    <div class="section" id="s1">
+      <div class="section-header">
+        <span class="section-num">01</span>
+        <span class="section-title">Overview</span>
+      </div>
+
+      <p>RUSH is a Monkeytype-style typing test. One test = one array of target words. The user types into a <strong>hidden <code>&lt;input&gt;</code></strong>; every keystroke is intercepted via <code>onKeyDown</code>, never via the input's value change. The visible words are pure render output — no contenteditable, no per-word inputs.</p>
+
+      <table>
+        <thead><tr><th>Layer</th><th>File</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Orchestrator</strong></td><td><code>src/useApp.tsx</code></td><td>Wires engine + timer + stores + sounds; owns mode/word-generation handlers</td></tr>
+          <tr><td><strong>Engine</strong></td><td><code>src/hooks/useTypingEngine.ts</code></td><td>Pure typing state machine: input, word states, char counts, end-of-test</td></tr>
+          <tr><td><strong>Timer</strong></td><td><code>src/hooks/useTimer.ts</code></td><td>1-second tick; countdown in <code>time</code> mode, elapsed in all modes</td></tr>
+        </tbody>
+      </table>
+
+      <div class="card-grid-2">
+        <div class="card">
+          <h3 style="margin-top:0">typingStore <span class="new-badge">session</span></h3>
+          Ephemeral state: current <code>words</code>, <code>view</code> (typing/results), <code>phase</code>, <code>isPaused</code>, live wpm/accuracy/time display, <code>testResult</code>, and registered handler callbacks (<code>_onRetry</code>, <code>_onNew</code>, …) so deep children can trigger app-level actions without prop drilling.
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">settingsStore <span class="new-badge">persisted</span></h3>
+          Saved to <code>localStorage</code> as <code>rush_settings</code>: visual mode, duration, language, caret style, sudden death, mute, last-5 history, best score.
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 02 MODES ============ -->
+    <div class="section" id="s2">
+      <div class="section-header">
+        <span class="section-num">02</span>
+        <span class="section-title">Modes &amp; Word Generation</span>
+      </div>
+
+      <p>Five visual modes collapse into two engine modes (<code>visualModeToMode</code> in <code>useApp.tsx</code>):</p>
+
+      <table>
+        <thead><tr><th>Visual mode</th><th>Engine mode</th><th>Words generated</th><th>Ends when</th></tr></thead>
+        <tbody>
+          <tr><td><code>time</code></td><td>time</td><td>200-word buffer</td><td>countdown hits 0</td></tr>
+          <tr><td><code>punct</code></td><td>time</td><td>200 words, ~25% get <code>, . ! ? ; :</code></td><td>countdown hits 0</td></tr>
+          <tr><td><code>nums</code></td><td>time</td><td>200 words, ~15% become 1–4 digit numbers</td><td>countdown hits 0</td></tr>
+          <tr><td><code>words</code></td><td>words</td><td>exactly <code>duration</code> words (default 25)</td><td>last word committed</td></tr>
+          <tr><td><code>quotes</code></td><td>words</td><td>random quote split on spaces</td><td>last word committed</td></tr>
+        </tbody>
+      </table>
+
+      <p><code>generateWords()</code> shuffles the language word list (en/id), repeats it until the count is reached, then applies the punct/nums mutations per word. Changing mode, duration, or language regenerates words and resets the engine. Switching to <code>words</code> mode forces duration→25; other modes→30.</p>
+
+      <div class="note">In time modes, <code>duration</code> means <em>seconds</em>; in words mode the same setting is reused as <em>word count</em>.</div>
+    </div>
+
+    <!-- ============ 03 LIFECYCLE ============ -->
+    <div class="section" id="s3">
+      <div class="section-header">
+        <span class="section-num">03</span>
+        <span class="section-title">Test Lifecycle (Phases)</span>
+      </div>
+
+      <div class="flow">
+        <div class="flow-state idle">idle</div>
+        <span class="flow-arrow">→</span>
+        <span class="flow-label">first printable non-space key</span>
+        <span class="flow-arrow">→</span>
+        <div class="flow-state running">running</div>
+        <span class="flow-arrow">→</span>
+        <span class="flow-label">countdown = 0 · last word · sudden death</span>
+        <span class="flow-arrow">→</span>
+        <div class="flow-state paused">finished</div>
+      </div>
+
+      <ul class="spec-list">
+        <li><strong>idle</strong> — fresh words displayed, timer at full duration, nothing counted.</li>
+        <li><strong>running</strong> — starts on the first printable, non-space keystroke; that same keystroke becomes the first character of input.</li>
+        <li><strong>finished</strong> — set by <code>endTest()</code>. On finish, <code>onTestEnd</code> stores the result in the typing store, flips <code>view</code> to <code>results</code>, plays the completion arpeggio, and persists to history/best.</li>
+      </ul>
+
+      <p><code>reset(newWords)</code> returns everything to idle: word 0 becomes active, all counters/inputs cleared. The timer resets separately via a <code>resetKey</code> counter bumped in <code>handleReset</code>.</p>
+    </div>
+
+    <!-- ============ 04 KEYSTROKES ============ -->
+    <div class="section" id="s4">
+      <div class="section-header">
+        <span class="section-num">04</span>
+        <span class="section-title">Keystroke Handling — the Core Loop</span>
+      </div>
+
+      <p>All keys arrive at <code>handleKeyDownWrapper</code> (<code>useTypingArena.tsx</code>), which handles app-level keys <strong>before</strong> the engine sees them:</p>
+
+      <ul class="spec-list">
+        <li><kbd>Tab</kbd> — if paused, retry the same word set (<code>_onRetry</code>).</li>
+        <li><kbd>Esc</kbd> — reshuffle with brand-new words (<code>_onNew</code>). The engine's own Escape branch is shadowed and never runs in the app.</li>
+        <li><strong>Any key while paused</strong> — just un-pauses; the keystroke is swallowed.</li>
+        <li>Everything else — forwarded to <code>engine.handleKeyDown(e)</code>.</li>
+      </ul>
+
+      <p>Inside the engine, in priority order:</p>
+
+      <pre><span class="cm">// useTypingEngine.ts → handleKeyDown</span>
+<span class="kw">if</span> paused <span class="kw">or</span> finished        → ignore
+<span class="kw">if</span> phase === <span class="str">"idle"</span>:
+    printable non-space char → phase = <span class="str">"running"</span>, currentInput = key  <span class="cm">// test starts</span>
+<span class="kw">if</span> key === <span class="str">" "</span>               → COMMIT WORD (§05)
+<span class="kw">if</span> key === <span class="str">"Backspace"</span>       → delete last char (never crosses word boundaries)
+<span class="kw">if</span> key.length === <span class="num">1</span>          → per-char check below, then append to currentInput</pre>
+
+      <h3>Per-character check (live, as you type)</h3>
+
+      <pre><span class="kw">const</span> expected = words[currentIndex];
+<span class="kw">const</span> nextPos  = currentInput.length;
+<span class="kw">if</span> (nextPos &lt; expected.length &amp;&amp; key === expected[nextPos]) {
+  <span class="fn">onCorrectChar</span>();  <span class="cm">// click sound</span>
+} <span class="kw">else</span> {
+  <span class="fn">setKeyErrors</span>(prev =&gt; ({ ...prev, [key]: (prev[key] ?? <span class="num">0</span>) + <span class="num">1</span> }));  <span class="cm">// heatmap tally</span>
+}
+<span class="fn">setCurrentInput</span>(prev =&gt; prev + key);  <span class="cm">// appended regardless of correctness</span></pre>
+
+      <div class="note">This live check only drives <strong>feedback</strong> — the click sound and the <code>keyErrors</code> map (which key you pressed when wrong, for the results heatmap). It does <strong>not</strong> affect scoring. Typing past the end of a word (“overflow”) always counts as an error press. Mistakes stay in the input until backspaced or committed.</div>
+    </div>
+
+    <!-- ============ 05 WORD COMMIT ============ -->
+    <div class="section" id="s5">
+      <div class="section-header">
+        <span class="section-num">05</span>
+        <span class="section-title">Word Commit — Where Correctness Is Scored</span>
+      </div>
+
+      <p>Pressing <kbd>Space</kbd> commits the current word. Empty input is ignored, so you can't skip words.</p>
+
+      <pre><span class="kw">const</span> expected  = words[currentIndex];
+<span class="kw">const</span> isCorrect = currentInput === expected;   <span class="cm">// exact whole-string match</span>
+newStates[currentIndex] = isCorrect ? <span class="str">"locked-correct"</span> : <span class="str">"locked-error"</span>;
+
+<span class="fn">setTotalTypedChars</span>(prev =&gt; prev + currentInput.length);
+<span class="fn">setCorrectChars</span>(prev =&gt; prev + (isCorrect ? expected.length : <span class="num">0</span>));
+<span class="fn">setLockedInputs</span>(prev =&gt; ({ ...prev, [currentIndex]: currentInput }));</pre>
+
+      <ul class="spec-list">
+        <li><strong>Scoring is word-granular.</strong> A word only credits <code>correctChars</code> if the entire typed string equals the target. One wrong letter in a 9-letter word ⇒ 0 correct chars for that word.</li>
+        <li><code>totalTypedChars</code> counts everything actually typed, including overflow; the space itself is never counted.</li>
+        <li>The exact typed string is frozen in <code>lockedInputs[index]</code> so error words render with per-char red/green + red underline afterwards.</li>
+        <li><code>errors</code> in the final result = count of words in <code>locked-error</code> state.</li>
+      </ul>
+
+      <h3>Three exits after commit</h3>
+      <ul class="spec-list">
+        <li><strong>Sudden death</strong> (setting on + word wrong) → <code>endTest(terminated: true)</code> immediately.</li>
+        <li><strong>Last word in words mode</strong> → <code>endTest(false)</code> — the test ends on the space after the final word.</li>
+        <li><strong>Otherwise</strong> → next word becomes active, <code>currentIndex++</code>, input cleared.</li>
+      </ul>
+
+      <div class="flow">
+        <div class="flow-state idle">pending</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-state running">active</div>
+        <span class="flow-arrow">→</span>
+        <span class="flow-label">space, input === word</span>
+        <span class="flow-arrow">→</span>
+        <div class="flow-state running">locked-correct</div>
+        <span class="flow-label">· or ·</span>
+        <div class="flow-state paused">locked-error</div>
+      </div>
+    </div>
+
+    <!-- ============ 06 TIMER ============ -->
+    <div class="section" id="s6">
+      <div class="section-header">
+        <span class="section-num">06</span>
+        <span class="section-title">Timer &amp; Countdown</span>
+      </div>
+
+      <p><code>useTimer.ts</code> runs a single <code>setInterval(…, 1000)</code> while <code>isRunning &amp;&amp; !isPaused</code> (isRunning = engine phase is <code>running</code>). Each tick:</p>
+
+      <ul class="spec-list">
+        <li><code>elapsed + 1</code> in all modes — the test clock used for WPM math.</li>
+        <li>In <code>time</code> mode also <code>remaining − 1</code>; at 0 the interval self-clears and calls <code>onEnd()</code> → <code>engine.endTest()</code>.</li>
+      </ul>
+
+      <div class="card-grid-2">
+        <div class="card">
+          <h3 style="margin-top:0">Pause behavior</h3>
+          Pausing tears down the interval (effect cleanup); resuming creates a fresh one. Elapsed simply stops advancing — paused time is never counted against you.
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">Decoupling trick</h3>
+          The engine never reads timer state directly. <code>useApp</code> mirrors <code>elapsed</code> into a ref and hands the engine a stable <code>getElapsed()</code> — engine callbacks don't rebuild every second, yet <code>endTest</code> reads fresh time.
+        </div>
+      </div>
+
+      <ul class="spec-list">
+        <li>Resets when <code>duration</code>, <code>mode</code>, or <code>resetKey</code> change (elapsed→0, remaining→duration).</li>
+        <li>Resolution is 1 second and interval-based — no <code>Date.now()</code> anchoring, so slight drift under load is possible.</li>
+        <li>The HUD flips meaning by mode: <code>time</code> shows <code>remaining</code>s (countdown), others show <code>elapsed</code>s (count-up).</li>
+        <li><strong>WPM sampling:</strong> an effect on every <code>elapsed</code> change calls <code>recordWpmSnapshot()</code>, appending <code>{ second, wpm }</code> (cumulative WPM at that second) to <code>wpmHistory</code> — this feeds the results line chart and the consistency score.</li>
+      </ul>
+    </div>
+
+    <!-- ============ 07 PAUSE & FOCUS ============ -->
+    <div class="section" id="s7">
+      <div class="section-header">
+        <span class="section-num">07</span>
+        <span class="section-title">Pause &amp; Focus System</span>
+      </div>
+
+      <p>The arena input must stay focused for keystrokes to register, so the hidden input <strong>refocuses itself on blur</strong> unless a modal is open (<code>[data-modal]</code> present in the DOM). Clicking anywhere in the arena focuses the input (or resumes if paused).</p>
+
+      <h3>Auto-pause (only while running)</h3>
+      <ul class="spec-list">
+        <li><strong>Window blur</strong> → pause.</li>
+        <li><strong>Any mouse movement</strong> → pause. Deliberate “hands on keyboard” enforcement: touching the mouse mid-test freezes the timer and blurs the words (5px blur + <code>PauseOverlay</code>).</li>
+      </ul>
+
+      <p>Resume paths: click the arena, press any key (swallowed), or the overlay button. While paused, <kbd>Tab</kbd> restarts with the same words and <kbd>Esc</kbd> reshuffles new ones.</p>
+    </div>
+
+    <!-- ============ 08 STATS ============ -->
+    <div class="section" id="s8">
+      <div class="section-header">
+        <span class="section-num">08</span>
+        <span class="section-title">Stats Math</span>
+      </div>
+
+      <pre><span class="cm">// src/utils/calcStats.ts — the "5 chars = 1 word" convention</span>
+minutes  = elapsedSeconds / <span class="num">60</span>
+wpm      = <span class="fn">round</span>( correctChars / <span class="num">5</span> / minutes )      <span class="cm">// only fully-correct words count</span>
+rawWpm   = <span class="fn">round</span>( totalTypedChars / <span class="num">5</span> / minutes )   <span class="cm">// everything typed</span>
+accuracy = <span class="fn">round</span>( correctChars / totalTypedChars × <span class="num">100</span> )  <span class="cm">// 100 if nothing typed</span></pre>
+
+      <p><code>elapsed</code> is clamped to ≥1s at call sites (<code>elapsed || 1</code>) to avoid divide-by-zero in the first second.</p>
+
+      <h3>Consistency</h3>
+      <p>How steady your pace was, from the per-second WPM snapshots — a coefficient-of-variation score: <code>100 − (stdDev / mean) × 100</code>, clamped to 0–100. Fewer than 2 snapshots ⇒ 100. Because early snapshots use cumulative WPM (which ramps up from the first second), consistency is naturally penalized a little at test start.</p>
+    </div>
+
+    <!-- ============ 09 END & PERSISTENCE ============ -->
+    <div class="section" id="s9">
+      <div class="section-header">
+        <span class="section-num">09</span>
+        <span class="section-title">Test End &amp; Persistence</span>
+      </div>
+
+      <p><code>endTest(terminated?)</code> assembles the <code>TestResult</code>:</p>
+
+      <table>
+        <thead><tr><th>Field</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td><code>wpm / rawWpm / accuracy</code></td><td><code>calcStats(correctChars, totalTypedChars, elapsed)</code></td></tr>
+          <tr><td><code>consistency</code></td><td><code>calcConsistency(wpmHistory)</code></td></tr>
+          <tr><td><code>errors</code></td><td>count of <code>locked-error</code> words</td></tr>
+          <tr><td><code>duration</code></td><td>elapsed seconds at end</td></tr>
+          <tr><td><code>wpmHistory</code></td><td>per-second snapshots → results line chart</td></tr>
+          <tr><td><code>keyErrors</code></td><td>wrong-key press counts → results heatmap</td></tr>
+          <tr><td><code>terminated</code></td><td><code>true</code> only for sudden-death kills</td></tr>
+        </tbody>
+      </table>
+
+      <p><code>saveResult</code> prepends a history entry (capped at <strong>5</strong>) and replaces <code>best</code> if the new WPM beats it; both persist via Zustand's <code>persist</code> middleware to <code>localStorage</code>.</p>
+
+      <div class="note">The word in progress when time runs out is <strong>not counted at all</strong> — only committed (spaced) words score.</div>
+    </div>
+
+    <!-- ============ 10 RENDERING ============ -->
+    <div class="section" id="s10">
+      <div class="section-header">
+        <span class="section-num">10</span>
+        <span class="section-title">Rendering: WordDisplay, Caret, Scrolling</span>
+      </div>
+
+      <table>
+        <thead><tr><th>Word state</th><th>Renderer</th><th>Visual</th></tr></thead>
+        <tbody>
+          <tr><td><code>active</code></td><td><code>ActiveWord</code></td><td>Per-char live coloring: chars before the caret compare <code>currentInput[ci] === chars[ci]</code> (<span class="td-green">green</span>/<span class="td-red">red</span>); untyped chars dim; overflow chars red after the word; caret at <code>currentInput.length</code></td></tr>
+          <tr><td><code>locked-error</code></td><td><code>LockedErrorWord</code></td><td>Re-rendered against frozen <code>lockedInputs[wi]</code> with per-char coloring + red underline across the word</td></tr>
+          <tr><td><code>locked-correct</code></td><td>—</td><td>Whole word <span class="td-green">green with glow</span></td></tr>
+          <tr><td><code>pending</code></td><td><code>StaticWord</code> (memoized)</td><td>Dim upcoming text</td></tr>
+        </tbody>
+      </table>
+
+      <div class="note">The red/green you see <em>while typing</em> is per-character; the <em>score</em> is per-word (§05). Both comparisons are strict <code>===</code>, so case and punctuation matter.</div>
+
+      <h3>3-line scrolling window</h3>
+      <p>The container measures real line height by comparing the first word's <code>top</code> against later words (fallback 44px), clips the viewport to exactly 3 lines, and translates the word flow upward so the active word's row stays on the middle line — <code>rowOffset = (activeRow − 1) × lineHeight</code>, with a 150ms ease transition. Line height re-measures when the word set changes.</p>
+    </div>
+
+    <!-- ============ 11 SOUND & HEATMAP ============ -->
+    <div class="section" id="s11">
+      <div class="section-header">
+        <span class="section-num">11</span>
+        <span class="section-title">Sound &amp; Live Heatmap</span>
+      </div>
+
+      <p>No audio files — tones are synthesized with the Web Audio API (oscillator + exponential gain decay), lazily creating one shared <code>AudioContext</code>. Mute is a persisted setting checked at call time.</p>
+
+      <table>
+        <thead><tr><th>Event</th><th>Trigger</th><th>Tone</th></tr></thead>
+        <tbody>
+          <tr><td><code>playClick</code></td><td>correct char (<code>onCorrectChar</code>)</td><td>square 880 Hz · 40 ms</td></tr>
+          <tr><td><code>playError</code></td><td>word committed wrong (<code>onWordError</code>)</td><td>sawtooth 220 Hz · 80 ms</td></tr>
+          <tr><td><code>playComplete</code></td><td>test end</td><td>sine arpeggio C5–E5–G5</td></tr>
+        </tbody>
+      </table>
+
+      <p><strong>Live heatmap:</strong> derived per render from the <em>current word only</em> — <code>activeKeys</code> = unique chars typed so far; <code>wrongKeys</code> = those mismatching the expected char at their position. Resets naturally each word. The <em>results</em> heatmap instead uses the accumulated <code>keyErrors</code> map from the whole test.</p>
+    </div>
+
+    <!-- ============ 12 QUIRKS ============ -->
+    <div class="section" id="s12">
+      <div class="section-header">
+        <span class="section-num">12</span>
+        <span class="section-title">Quirks &amp; Edge Cases</span>
+      </div>
+
+      <ul class="spec-list">
+        <li><strong>First keystroke is special-cased.</strong> The key that starts the test goes through the idle branch: it becomes input but fires no click sound and never lands in <code>keyErrors</code>, even if wrong.</li>
+        <li><strong>Engine's Escape/Tab branches are shadowed.</strong> The arena wrapper intercepts both first, so the engine's <code>reset</code>-on-Escape never runs in the real app (it still matters for direct engine tests).</li>
+        <li><strong>Word-granular accuracy can feel harsh</strong> — one committed typo forfeits the whole word's chars. Backspacing and fixing before <kbd>Space</kbd> keeps full credit.</li>
+        <li><strong>Backspace never crosses word boundaries.</strong> Committed words are immutable; <code>lockedInputs</code> is the permanent record.</li>
+        <li><strong>No word top-up in time mode.</strong> The 200-word buffer ≈ 400 WPM × 30 s of headroom; an extreme custom duration could theoretically exhaust it.</li>
+        <li><strong><code>keyErrors</code> records the key you pressed</strong>, not the character you missed — the heatmap shows where your fingers went wrong, not which targets were missed.</li>
+        <li><strong>Mouse movement pauses the test</strong> — surprising the first time, deliberate design.</li>
+        <li><strong>Timer is second-granular</strong>; WPM in the first second relies on the <code>|| 1</code> clamp.</li>
+      </ul>
+    </div>
+
+    <!-- ============ 13 FILE MAP ============ -->
+    <div class="section" id="s13">
+      <div class="section-header">
+        <span class="section-num">13</span>
+        <span class="section-title">File Map</span>
+      </div>
+
+      <div class="file-tree">
+        <div><span class="ft-dir">src/</span></div>
+        <div>&nbsp;&nbsp;<span class="ft-file">useApp.tsx</span> &nbsp;<span class="ft-cm">— orchestrator hook: wiring, handlers, effects</span></div>
+        <div>&nbsp;&nbsp;<span class="ft-file">App.tsx</span> &nbsp;<span class="ft-cm">— view switch: TypingArena ↔ ResultsScreen</span></div>
+        <div>&nbsp;&nbsp;<span class="ft-dir">hooks/</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-new">useTypingEngine.ts</span> &nbsp;<span class="ft-cm">— ★ core state machine (keys, words, scoring counters)</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-new">useTimer.ts</span> &nbsp;<span class="ft-cm">— ★ 1s tick, countdown + elapsed</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-file">useSound.ts</span> &nbsp;<span class="ft-cm">— WebAudio synth (click/error/complete)</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-file">usePunctuation.ts</span> &nbsp;<span class="ft-cm">— punct/nums option wrapper</span></div>
+        <div>&nbsp;&nbsp;<span class="ft-dir">store/</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-file">typing/typingStore.ts</span> &nbsp;<span class="ft-cm">— session state + registered handlers</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-file">settings/settingsStore.ts</span> &nbsp;<span class="ft-cm">— persisted settings, history(5), best</span></div>
+        <div>&nbsp;&nbsp;<span class="ft-dir">utils/</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-new">calcStats.ts</span> &nbsp;<span class="ft-cm">— ★ WPM / raw / accuracy / consistency</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-new">generateWords.ts</span> &nbsp;<span class="ft-cm">— ★ shuffle + punct/nums mutation</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-file">quotes.ts · wordList.ts · wordListId.ts</span> &nbsp;<span class="ft-cm">— content banks (en/id)</span></div>
+        <div>&nbsp;&nbsp;<span class="ft-dir">components/</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-file">TypingArena.tsx</span> &nbsp;<span class="ft-cm">— arena layout, hidden input, overlays</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-new">useTypingArena.tsx</span> &nbsp;<span class="ft-cm">— ★ key wrapper (Tab/Esc/pause), focus, live heatmap keys</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-new">WordDisplay.tsx</span> &nbsp;<span class="ft-cm">— ★ per-char rendering + 3-line scroll window</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-file">Caret.tsx · TestHUD.tsx · PauseOverlay.tsx</span> &nbsp;<span class="ft-cm">— arena chrome</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-file">ResultsScreen.tsx · WpmLineChart.tsx · KeyboardHeatmap.tsx</span> &nbsp;<span class="ft-cm">— results</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="ft-file">ConfigDrawer.tsx · StatsDrawer.tsx</span> &nbsp;<span class="ft-cm">— settings / history UI</span></div>
+      </div>
+
+      <p style="margin-top:10px">★ = the files that define the core behavior documented here.</p>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  function setScheme(s) {
+    document.documentElement.setAttribute('data-scheme', s);
+    document.querySelectorAll('.theme-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.s === s);
+    });
+    localStorage.setItem('doc-scheme', s);
+  }
+  const saved = localStorage.getItem('doc-scheme');
+  const preferred = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-scheme', preferred);
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.theme-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.s === preferred);
+    });
+  });
+
+  function toggleSidebar() {
+    const collapsed = document.body.classList.toggle('sidebar-collapsed');
+    document.getElementById('sidebarCollapseBtn').textContent = collapsed ? '›' : '‹';
+    localStorage.setItem('sidebar-collapsed', collapsed);
+  }
+  if (localStorage.getItem('sidebar-collapsed') === 'true') {
+    document.body.classList.add('sidebar-collapsed');
+    document.getElementById('sidebarCollapseBtn').textContent = '›';
+  }
+
+  function toggleMobileNav() {
+    document.querySelector('.sidebar').classList.toggle('open');
+    document.getElementById('backdrop').classList.toggle('open');
+  }
+  function closeMobileNav() {
+    document.querySelector('.sidebar').classList.remove('open');
+    document.getElementById('backdrop').classList.remove('open');
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMobileNav(); });
+</script>
+</body>
+</html>

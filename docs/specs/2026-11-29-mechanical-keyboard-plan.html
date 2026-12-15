@@ -1,0 +1,2902 @@
+<!DOCTYPE html>
+<html lang="en" data-scheme="auto">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Mechanical Keyboard — Implementation Plan</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700;900&family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ── THEME: DARK (zinc-950 + orange) ───────────────────────────── */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-scheme="light"]) {
+      --bg:        #09090b;
+      --bg-card:   #18181b;
+      --border:    #27272a;
+      --border-dim:#1c1c1f;
+      --text:      #d4d4d8;
+      --text-muted:#71717a;
+      --text-dim:  #52525b;
+      --text-vdim: #3f3f46;
+      --accent:    #f97316;
+      --accent-6:  #ea580c;
+      --accent-9:  #7c2d12;
+      --accent-bg: rgba(234,88,12,0.08);
+      --accent-bd: rgba(234,88,12,0.25);
+      --red:       #ef4444;
+      --red-lt:    #f87171;
+      --green:     #4ade80;
+      --sidebar-bg:#111113;
+      --pre-bg:    #09090b;
+      --kbd-bg:    #18181b;
+      --kbd-border:#3f3f46;
+      --dot-color: rgba(234,88,12,0.04);
+      --glow:      0 0 20px rgba(234,88,12,0.3);
+    }
+  }
+
+  /* ── THEME: LIGHT (slate-50 + indigo-600) ──────────────────────── */
+  @media (prefers-color-scheme: light) {
+    :root:not([data-scheme="dark"]) {
+      --bg:        #f8fafc;
+      --bg-card:   #ffffff;
+      --border:    #e2e8f0;
+      --border-dim:#f1f5f9;
+      --text:      #1e293b;
+      --text-muted:#64748b;
+      --text-dim:  #94a3b8;
+      --text-vdim: #cbd5e1;
+      --accent:    #14b8a6;
+      --accent-6:  #0d9488;
+      --accent-9:  #134e4a;
+      --accent-bg: rgba(20,184,166,0.08);
+      --accent-bd: rgba(20,184,166,0.25);
+      --red:       #ef4444;
+      --red-lt:    #f87171;
+      --green:     #22c55e;
+      --sidebar-bg:#f1f5f9;
+      --pre-bg:    #f8fafc;
+      --kbd-bg:    #f1f5f9;
+      --kbd-border:#e2e8f0;
+      --dot-color: rgba(20,184,166,0.05);
+      --glow:      none;
+    }
+  }
+
+  /* ── FORCED DARK (overrides system) ────────────────────────────── */
+  :root[data-scheme="dark"] {
+    --bg:        #09090b;
+    --bg-card:   #18181b;
+    --border:    #27272a;
+    --border-dim:#1c1c1f;
+    --text:      #d4d4d8;
+    --text-muted:#71717a;
+    --text-dim:  #52525b;
+    --text-vdim: #3f3f46;
+    --accent:    #f97316;
+    --accent-6:  #ea580c;
+    --accent-9:  #7c2d12;
+    --accent-bg: rgba(234,88,12,0.08);
+    --accent-bd: rgba(234,88,12,0.25);
+    --red:       #ef4444;
+    --red-lt:    #f87171;
+    --green:     #4ade80;
+    --sidebar-bg:#111113;
+    --pre-bg:    #09090b;
+    --kbd-bg:    #18181b;
+    --kbd-border:#3f3f46;
+    --dot-color: rgba(234,88,12,0.04);
+    --glow:      0 0 20px rgba(234,88,12,0.3);
+  }
+
+  /* ── FORCED LIGHT (overrides system) ───────────────────────────── */
+  :root[data-scheme="light"] {
+    --bg:        #f8fafc;
+    --bg-card:   #ffffff;
+    --border:    #e2e8f0;
+    --border-dim:#f1f5f9;
+    --text:      #1e293b;
+    --text-muted:#64748b;
+    --text-dim:  #94a3b8;
+    --text-vdim: #cbd5e1;
+    --accent:    #14b8a6;
+    --accent-6:  #0d9488;
+    --accent-9:  #134e4a;
+    --accent-bg: rgba(20,184,166,0.08);
+    --accent-bd: rgba(20,184,166,0.25);
+    --red:       #ef4444;
+    --red-lt:    #f87171;
+    --green:     #22c55e;
+    --sidebar-bg:#f1f5f9;
+    --pre-bg:    #f8fafc;
+    --kbd-bg:    #f1f5f9;
+    --kbd-border:#e2e8f0;
+    --dot-color: rgba(20,184,166,0.05);
+    --glow:      none;
+  }
+
+  /* ── SIDEBAR WIDTH VAR ───────────────────────────────────────── */
+  :root { --sidebar-w: 220px; }
+
+  /* ── BASE ─────────────────────────────────────────────────────── */
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+    background-image: radial-gradient(circle, var(--dot-color) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  /* ── THEME SWITCHER ────────────────────────────────────────────── */
+  .theme-switcher {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 100;
+    display: flex;
+    gap: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 8px;
+  }
+  .theme-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  .theme-btn:hover { transform: scale(1.15); }
+  .theme-btn.active { border-color: var(--accent); }
+  .theme-btn[data-s="dark"]  { background: #09090b; outline: 1px solid #3f3f46; outline-offset: 1px; }
+  .theme-btn[data-s="light"] { background: #f8fafc; outline: 1px solid #e2e8f0; outline-offset: 1px; }
+
+  /* ── LAYOUT ───────────────────────────────────────────────────── */
+  .layout { display: flex; min-height: 100vh; }
+
+  /* ── SIDEBAR ──────────────────────────────────────────────────── */
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    width: var(--sidebar-w);
+    height: 100vh;
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--border-dim);
+    padding: 28px 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 10;
+    transition: width 0.25s ease, transform 0.25s ease;
+  }
+
+  /* ── COLLAPSED STATE ──────────────────────────────────────────── */
+  body.sidebar-collapsed { --sidebar-w: 0px; }
+  body.sidebar-collapsed .sidebar { border-right: none; }
+
+  /* ── SIDEBAR COLLAPSE BTN (always visible, moves with sidebar) ── */
+  .sidebar-collapse-btn {
+    position: fixed;
+    top: 14px;
+    left: var(--sidebar-w);
+    z-index: 30;
+    width: 28px;
+    height: 28px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    font-size: 14px;
+    cursor: pointer;
+    transition: left 0.25s ease, color 0.15s, background 0.15s;
+    transform: translateX(8px);
+  }
+  .sidebar-collapse-btn:hover { color: var(--accent); background: var(--accent-bg); }
+
+  /* ── MOBILE HAMBURGER ─────────────────────────────────────────── */
+  .mobile-menu-btn {
+    display: none;
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 60;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.15s, background 0.15s;
+  }
+  .mobile-menu-btn:hover { color: var(--accent); background: var(--accent-bg); }
+
+  /* ── MOBILE BACKDROP ──────────────────────────────────────────── */
+  .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 40;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .sidebar-backdrop.open { opacity: 1; }
+  .sidebar-logo {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 900;
+    font-size: 18px;
+    color: var(--accent-6);
+    text-shadow: var(--glow);
+    padding: 0 20px 24px;
+    border-bottom: 1px solid var(--border-dim);
+    display: block;
+    letter-spacing: -0.02em;
+  }
+  .sidebar-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    font-weight: 400;
+    display: block;
+    margin-top: 3px;
+    letter-spacing: 0.05em;
+  }
+  .nav-section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-vdim);
+    padding: 20px 20px 8px;
+  }
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 20px;
+    font-size: 13px;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 0.15s, background 0.15s;
+    cursor: pointer;
+  }
+  .nav-link:hover { color: var(--accent); background: var(--accent-bg); }
+  .nav-link .num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text-vdim);
+    min-width: 16px;
+  }
+
+  /* ── MAIN ─────────────────────────────────────────────────────── */
+  /* ── PAGE HEADER ──────────────────────────────────────────────── */
+  .page-header { margin-bottom: 40px; }
+  .page-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .page-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2.4rem;
+    font-weight: 900;
+    color: var(--accent-6);
+    text-shadow: var(--glow);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    margin-bottom: 10px;
+  }
+  .page-meta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .meta-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 3px 10px;
+  }
+
+  /* ── SECTIONS ─────────────────────────────────────────────────── */
+  .section { margin-bottom: 48px; scroll-margin-top: 24px; }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-dim);
+  }
+  .section-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    border-radius: 5px;
+    padding: 2px 8px;
+    min-width: 32px;
+    text-align: center;
+  }
+  .section-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .new-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    border-radius: 4px;
+    padding: 1px 6px;
+    letter-spacing: 0.1em;
+  }
+
+  /* ── CARDS ────────────────────────────────────────────────────── */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 14px;
+  }
+  .card-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .card-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+  /* ── TABLES ───────────────────────────────────────────────────── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  thead tr { background: var(--sidebar-bg); }
+  th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    padding: 9px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border-dim);
+    color: var(--text-muted);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--accent-bg); }
+  td code { color: var(--accent); }
+  .td-green { color: var(--green); }
+  .td-red { color: var(--red-lt); }
+
+  /* ── CODE BLOCKS ──────────────────────────────────────────────── */
+  pre {
+    background: var(--pre-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--text-muted);
+    overflow-x: auto;
+    margin-bottom: 14px;
+  }
+  .kw  { color: var(--accent); }
+  .fn  { color: var(--accent-6); }
+  .str { color: var(--green); }
+  .cm  { color: var(--text-vdim); }
+  .num { color: #60a5fa; }
+  .tp  { color: #c084fc; }
+
+  /* ── INLINE CODE ──────────────────────────────────────────────── */
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    border: 1px solid var(--accent-bd);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+
+  /* ── FILE TREE ────────────────────────────────────────────────── */
+  .file-tree {
+    background: var(--pre-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 2;
+  }
+  .ft-dir  { color: var(--accent); }
+  .ft-file { color: var(--text-muted); }
+  .ft-cm   { color: var(--text-vdim); }
+  .ft-new  { color: var(--accent); font-weight: 700; }
+
+  /* ── FLOW DIAGRAMS ────────────────────────────────────────────── */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 16px;
+    background: var(--pre-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 14px;
+  }
+  .flow-state {
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .flow-state.idle    { border: 1px solid var(--text-vdim); color: var(--text-dim); }
+  .flow-state.running { border: 1px solid var(--accent-bd); color: var(--accent); background: var(--accent-bg); }
+  .flow-state.paused  { border: 1px solid rgba(239,68,68,0.4); color: var(--red-lt); background: rgba(239,68,68,0.06); }
+  .flow-arrow { color: var(--accent); font-size: 13px; }
+  .flow-label { color: var(--text-dim); font-size: 10px; white-space: nowrap; }
+
+  /* ── COLOR SWATCHES ───────────────────────────────────────────── */
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .swatch { text-align: center; }
+  .swatch-box { width: 100%; height: 44px; border-radius: 7px; margin-bottom: 7px; border: 1px solid var(--border); }
+  .swatch-name { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-muted); }
+  .swatch-hex  { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text-vdim); }
+
+  /* ── KEYBOARD ─────────────────────────────────────────────────── */
+  kbd {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background: var(--kbd-bg);
+    border: 1px solid var(--kbd-border);
+    border-bottom: 2px solid var(--kbd-border);
+    border-radius: 5px;
+    padding: 2px 7px;
+    color: var(--text-muted);
+  }
+
+  /* ── NOTE / CALLOUT ───────────────────────────────────────────── */
+  .note {
+    background: var(--accent-bg);
+    border-left: 3px solid var(--accent-6);
+    border-radius: 0 7px 7px 0;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+
+  /* ── MISC ─────────────────────────────────────────────────────── */
+  hr { border: none; border-top: 1px solid var(--border-dim); margin: 32px 0; }
+
+  h3 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 20px 0 10px;
+  }
+
+  ul.spec-list { padding-left: 18px; color: var(--text-muted); line-height: 2; font-size: 13px; }
+  ul.spec-list li strong { color: var(--text); }
+
+  /* ── MAIN TRANSITION ─────────────────────────────────────────── */
+  .main { margin-left: var(--sidebar-w); padding: 48px 48px 80px; max-width: 900px; transition: margin-left 0.25s ease; }
+
+  /* ── RESPONSIVE ───────────────────────────────────────────────── */
+  @media (max-width: 768px) {
+    .sidebar {
+      display: block;
+      transform: translateX(-100%);
+      width: 260px;
+      z-index: 50;
+      transition: transform 0.25s ease;
+    }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-backdrop { display: block; }
+    .sidebar-collapse-btn { display: none; }
+    .mobile-menu-btn { display: flex; }
+    .main { margin-left: 0; padding: 24px 20px 60px; transition: none; }
+    .card-grid-2, .card-grid-3 { grid-template-columns: 1fr; }
+    .swatches { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Mobile hamburger -->
+<button class="mobile-menu-btn" onclick="toggleMobileNav()" aria-label="Open menu">☰</button>
+
+<!-- Mobile backdrop -->
+<div class="sidebar-backdrop" id="backdrop" onclick="closeMobileNav()"></div>
+
+<!-- Sidebar collapse/expand btn (desktop, moves with sidebar) -->
+<button class="sidebar-collapse-btn" id="sidebarCollapseBtn" onclick="toggleSidebar()" aria-label="Toggle sidebar">‹</button>
+
+<!-- Theme switcher (top-right) -->
+<div class="theme-switcher">
+  <div class="theme-btn" data-s="dark"  title="Dark"  onclick="setScheme('dark')"></div>
+  <div class="theme-btn" data-s="light" title="Light" onclick="setScheme('light')"></div>
+</div>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <span class="sidebar-logo">
+      Mechanical Keyboard
+      <span class="sidebar-sub">Implementation Plan · v1.4 · 2026-11-29</span>
+    </span>
+    <div class="nav-section-label">Contents</div>
+<a class="nav-link" href="#s1"><span class="num">01</span> Overview</a>
+    <a class="nav-link" href="#s2"><span class="num">02</span> Global constraints</a>
+    <a class="nav-link" href="#s3"><span class="num">03</span> File map</a>
+    <a class="nav-link" href="#s4"><span class="num">04</span> Task 1: Settings and dependencies</a>
+    <a class="nav-link" href="#s5"><span class="num">05</span> Task 2: Sound engine</a>
+    <a class="nav-link" href="#s6"><span class="num">06</span> Task 3: Keystroke wiring</a>
+    <a class="nav-link" href="#s7"><span class="num">07</span> Task 4: Config drawer controls</a>
+    <a class="nav-link" href="#s8"><span class="num">08</span> Task 5: 3D scene</a>
+    <a class="nav-link" href="#s9"><span class="num">09</span> Task 6: Stage integration</a>
+    <a class="nav-link" href="#s10"><span class="num">10</span> Task 7: Verification pass</a>
+    <a class="nav-link" href="#s11"><span class="num">11</span> Task 8: Recorded samples (per profile, repeatable)</a>
+    <a class="nav-link" href="#s12"><span class="num">12</span> Spec coverage</a>
+    <a class="nav-link" href="#s13"><span class="num">13</span> Post-implementation changes</a>
+  </nav>
+
+  <!-- Main content -->
+  <main class="main">
+
+    <!-- Page header -->
+    <div class="page-header">
+      <div class="page-label">Implementation Plan</div>
+      <div class="page-title">Mechanical Keyboard</div>
+      <div class="page-meta">
+<span class="meta-badge">Date: 2026-11-29</span><span class="meta-badge">Spec: <code>docs/specs/2026-11-29-mechanical-keyboard-design.md</code> (v1.4)</span><span class="meta-badge">Status: Tasks 1–7 implemented and reviewed; Task 8 waits for CC0 recordings. Section 13 lists every change made after the task text above, and wins where they differ.</span><span class="meta-badge">Reference mockup: <code>.superpowers/brainstorm/5927-1795951744/content/keyboard-3d-v4.html</code></span><span class="meta-badge">For agentic workers: use the <code>subagent-driven-development</code> skill (recommended) or the <code>executing-plans</code> skill to run this plan task by task. Steps use <code>- [ ]</code> checkboxes.</span>
+        <span class="meta-badge">2026-11-29</span>
+      </div>
+    </div>
+
+<div class="section" id="s1"><div class="section-header"><span class="section-num">01</span><span class="section-title">Overview</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Goal:</strong> add a rotatable 3D mechanical keyboard with three colourways, seven typing-sound profiles with a volume control, and a Compact / Showcase / Off view setting to Rush.</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Architecture:</strong></p>
+<ul class="spec-list" style="margin-bottom:14px"><li><strong>Sound:</strong> a singleton <code>soundEngine</code> (Web Audio) owns all sound. Each mechanical profile uses its synth recipe until verified CC0 samples are added.</li><li><strong>3D keyboard:</strong> a plain three.js <code>KeyboardScene</code> class renders the keyboard. It is mounted by a lazy <code>Keyboard3D</code> React component, and <code>KeyboardStage</code> falls back to the existing 2D <code>KeyboardHeatmap</code>.</li><li><strong>Keystrokes:</strong> <code>TypingArena</code> reaches the scene through <code>keyboardBus</code>, so keystrokes never trigger a React re-render and three.js stays out of the main bundle.</li></ul>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Tech stack:</strong></p>
+<ul class="spec-list" style="margin-bottom:14px"><li>React 19, zustand 5 (persist), Tailwind 4</li><li>three 0.169.0 (<code>OrbitControls</code>, <code>RoundedBoxGeometry</code>, <code>RoomEnvironment</code> addons)</li><li>Web Audio API</li><li>Vite 8, Vitest 4</li></ul>
+</div>
+<div class="section" id="s2"><div class="section-header"><span class="section-num">02</span><span class="section-title">Global constraints</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px">These come from the user's standing preferences and the spec. Every task follows them.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>No code comments of any kind (<code>//</code>, <code>/* */</code>, JSX <code>{/* */}</code>, <code>#</code> in scripts).</li><li>No new tests and no TDD. Verify with the existing suite (<code>pnpm test</code>), <code>pnpm type:check</code>, <code>pnpm lint</code> and the checks listed in each task.</li><li>No git commits unless the user asks in that message.</li><li>Prefix shell commands with <code>rtk</code> (e.g. <code>rtk pnpm test</code>).</li><li>three is pinned to exactly <code>0.169.0</code>, with <code>@types/three</code> at <code>0.169.0</code>.</li><li><code>WebGLRenderer</code> only; no WebGPU, no bloom/post-processing.</li><li>No <code>console.*</code> calls; fallbacks are silent.</li><li>The 2D fallback keeps <code>aria-label="live typing keyboard"</code>, <code>data-key</code>, <code>data-active</code>, <code>data-tone</code> and the wrapper's <code>data-testid="live-keyboard-wrap"</code>, so the existing <code>TypingArena.test.tsx</code> passes unchanged.</li><li>No assets, models or audio copied from keyboard.jingfu.design or any brand. Audio files must be verified CC0 per file.</li><li>Glow colours: correct <code>#F5A623</code>, wrong <code>#F43F5E</code>.</li><li>Defaults: <code>keyboardView: "compact"</code>, <code>colorway: "carbon"</code>, <code>soundProfile: "thock"</code>, <code>volume: 60</code>.</li></ul>
+</div>
+<div class="section" id="s3"><div class="section-header"><span class="section-num">03</span><span class="section-title">File map</span></div>
+<pre>src/store/settings/ISettingsStore.ts      modify  new unions, fields, actions
+src/store/settings/settingsStore.ts       modify  defaults + actions
+src/audio/synth.ts                        create  noise/tone voices, synth recipes, retro/error/complete cues
+src/audio/profiles.ts                     create  profile metadata, sample manifests, order
+src/audio/soundEngine.ts                  create  singleton engine (context, master gain, samples, fallback)
+src/hooks/useSound.ts                     rewrite settings → engine sync, exposes correctChar/error/complete
+src/useApp.tsx                            modify  new sound calls, mouse-move pause exemption
+src/components/keyboard3d/keyboardBus.ts  create  active-scene registry, pressKey/releaseKey
+src/components/useTypingArena.tsx         modify  key down/up → sound + bus, keyboardView
+src/components/TypingArena.tsx            modify  onKeyUp, KeyboardStage in the live wrap
+src/components/ConfigDrawer.tsx           modify  Keyboard + Sound sections
+src/components/keyboard3d/layout.ts       create  75% layout data
+src/components/keyboard3d/colorways.ts    create  Carbon/Retro/Arctic values
+src/components/keyboard3d/legendAtlas.ts  create  shared legend canvas texture
+src/components/keyboard3d/KeyboardScene.ts create imperative three.js scene
+src/components/keyboard3d/capabilities.ts create  hasWebGL, prefersReducedMotion
+src/components/keyboard3d/Keyboard3D.tsx  create  lazy React wrapper around KeyboardScene
+src/components/keyboard3d/KeyboardStage.tsx create 3D vs 2D choice, Suspense, error boundary
+.superpowers/verify/screens.mjs           create  headless Chrome screenshot driver (gitignored)
+scripts/prepare-sound.sh                  create  ffmpeg slice/trim/normalise helper (Task 8)
+public/sounds/LICENSES.md                 create  CC0 provenance table (Task 8)</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Task order: 1 → 2 → 3 → 4 → 5 → 6 → 7. Task 8 runs whenever the user supplies recordings, once Task 2 is done.</p>
+</div>
+<div class="section" id="s4"><div class="section-header"><span class="section-num">04</span><span class="section-title">Task 1: Settings and dependencies</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Files:</strong> modify <code>src/store/settings/ISettingsStore.ts</code>, <code>src/store/settings/settingsStore.ts</code>, <code>package.json</code> (via pnpm).</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Produces:</strong> types <code>KeyboardView</code>, <code>ColorwayId</code>, <code>SoundProfileId</code>; state <code>keyboardView</code>, <code>colorway</code>, <code>soundProfile</code>, <code>volume</code>; actions <code>setKeyboardView(v: KeyboardView)</code>, <code>setColorway(c: ColorwayId)</code>, <code>setSoundProfile(p: SoundProfileId)</code>, <code>setVolume(v: number)</code>.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 1:</strong> Install three.</li></ul>
+<pre>rtk pnpm add three@0.169.0
+rtk pnpm add -D @types/three@0.169.0</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Expected: both appear in <code>package.json</code> with exact versions <code>0.169.0</code> (no caret). If pnpm writes <code>^0.169.0</code>, edit it to <code>0.169.0</code> and run <code>rtk pnpm install</code>.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 2:</strong> In <code>src/store/settings/ISettingsStore.ts</code>, add after <code>export type CaretStyle = "line" | "underline";</code>:</li></ul>
+<pre>export type KeyboardView = "compact" | "showcase" | "off";
+
+export type ColorwayId = "carbon" | "retro" | "arctic";
+
+export type SoundProfileId =
+  | "thock"
+  | "creamy"
+  | "clacky"
+  | "clicky"
+  | "typewriter"
+  | "retro"
+  | "off";</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 3:</strong> In the same file, add four fields to <code>ISettingsState</code> directly after <code>muted: boolean;</code>:</li></ul>
+<pre>  keyboardView: KeyboardView;
+  colorway: ColorwayId;
+  soundProfile: SoundProfileId;
+  volume: number;</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">and four actions to <code>ISettingsStore</code> directly after <code>toggleMute: () =&gt; void;</code>:</p>
+<pre>  setKeyboardView: (v: KeyboardView) =&gt; void;
+  setColorway: (c: ColorwayId) =&gt; void;
+  setSoundProfile: (p: SoundProfileId) =&gt; void;
+  setVolume: (v: number) =&gt; void;</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 4:</strong> In <code>src/store/settings/settingsStore.ts</code>, add to <code>initialState</code> directly after <code>muted: false,</code>:</li></ul>
+<pre>  keyboardView: "compact",
+  colorway: "carbon",
+  soundProfile: "thock",
+  volume: 60,</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">and add these actions directly after the <code>toggleMute</code> action:</p>
+<pre>        setKeyboardView: (v) =&gt;
+          set({ keyboardView: v }, false, "settings/setKeyboardView"),
+
+        setColorway: (c) =&gt; set({ colorway: c }, false, "settings/setColorway"),
+
+        setSoundProfile: (p) =&gt;
+          set({ soundProfile: p }, false, "settings/setSoundProfile"),
+
+        setVolume: (v) =&gt;
+          set(
+            { volume: Math.max(0, Math.min(100, Math.round(v))) },
+            false,
+            "settings/setVolume"
+          ),</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 5:</strong> Verify.</li></ul>
+<pre>rtk pnpm type:check &amp;&amp; rtk pnpm test</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Expected: no type errors; all existing tests pass, including <code>settingsStore.test.ts</code>.</p>
+</div>
+<div class="section" id="s5"><div class="section-header"><span class="section-num">05</span><span class="section-title">Task 2: Sound engine</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Files:</strong> create <code>src/audio/synth.ts</code>, <code>src/audio/profiles.ts</code>, <code>src/audio/soundEngine.ts</code>; rewrite <code>src/hooks/useSound.ts</code>; modify <code>src/useApp.tsx</code>.</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Consumes:</strong> <code>SoundProfileId</code> (Task 1), <code>ComboTier</code> from <code>src/utils/comboTier.ts</code>.</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Produces:</strong></p>
+<ul class="spec-list" style="margin-bottom:14px"><li><code>soundEngine</code> singleton with:<ul class="spec-list"><li><code>setProfile(id: SoundProfileId): void</code></li></ul><ul class="spec-list"><li><code>setVolume(v: number): void</code></li></ul><ul class="spec-list"><li><code>setMuted(m: boolean): void</code></li></ul><ul class="spec-list"><li><code>key(phase: KeyPhase, code: string, tier: ComboTier): void</code></li></ul><ul class="spec-list"><li><code>correctChar(tier: ComboTier): void</code></li></ul><ul class="spec-list"><li><code>error(): void</code></li></ul><ul class="spec-list"><li><code>complete(): void</code></li></ul><ul class="spec-list"><li><code>preview(): void</code></li></ul></li><li>Types <code>KeyPhase = "press" | "release"</code>, <code>SampleSet</code>, <code>SoundProfile</code>.</li><li><code>PROFILES: Record&lt;SoundProfileId, SoundProfile&gt;</code>, <code>PROFILE_ORDER: SoundProfileId[]</code>, <code>sampleSet(dir: string, withBell?: boolean): SampleSet</code>.</li><li><code>useSound(): { correctChar, error, complete }</code>.</li></ul>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 1:</strong> Create <code>src/audio/synth.ts</code>:</li></ul>
+<pre>import type { ComboTier } from "../utils/comboTier";
+
+export interface NoiseOpts {
+  f: number;
+  q?: number;
+  g: number;
+  len: number;
+  type?: BiquadFilterType;
+}
+
+export interface ToneOpts {
+  f: number;
+  f2?: number;
+  g: number;
+  len: number;
+  type?: OscillatorType;
+}
+
+export interface SynthRecipe {
+  press: (
+    ctx: AudioContext,
+    out: AudioNode,
+    t: number,
+    rate: number,
+    big: boolean,
+    code: string
+  ) =&gt; void;
+  release: (ctx: AudioContext, out: AudioNode, t: number, rate: number) =&gt; void;
+}
+
+const noiseCache = new WeakMap&lt;BaseAudioContext, Map&lt;number, AudioBuffer&gt;&gt;();
+
+function noiseBuffer(ctx: AudioContext, len: number): AudioBuffer {
+  let byLen = noiseCache.get(ctx);
+  if (!byLen) {
+    byLen = new Map();
+    noiseCache.set(ctx, byLen);
+  }
+  const cached = byLen.get(len);
+  if (cached) return cached;
+  const frames = Math.max(1, Math.floor(ctx.sampleRate * len));
+  const buf = ctx.createBuffer(1, frames, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i &lt; frames; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / frames, 4);
+  }
+  byLen.set(len, buf);
+  return buf;
+}
+
+export function noise(
+  ctx: AudioContext,
+  out: AudioNode,
+  t: number,
+  { f, q = 1, g, len, type = "bandpass" }: NoiseOpts
+) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer(ctx, len);
+  const filter = ctx.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = f;
+  filter.Q.value = q;
+  const gain = ctx.createGain();
+  gain.gain.value = g;
+  src.connect(filter).connect(gain).connect(out);
+  src.start(t);
+}
+
+export function tone(
+  ctx: AudioContext,
+  out: AudioNode,
+  t: number,
+  { f, f2, g, len, type = "sine" }: ToneOpts
+) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(f, t);
+  if (f2) osc.frequency.exponentialRampToValueAtTime(f2, t + len);
+  gain.gain.setValueAtTime(g, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  osc.connect(gain).connect(out);
+  osc.start(t);
+  osc.stop(t + len + 0.01);
+}
+
+export type MechanicalProfileId =
+  | "thock"
+  | "creamy"
+  | "clacky"
+  | "clicky"
+  | "typewriter";
+
+export const SYNTH: Record&lt;MechanicalProfileId, SynthRecipe&gt; = {
+  thock: {
+    press: (ctx, out, t, v, big) =&gt; {
+      noise(ctx, out, t, { f: 850 * v * (big ? 0.7 : 1), q: 1.1, g: 0.55, len: 0.045 });
+      tone(ctx, out, t, { f: 150 * v * (big ? 0.75 : 1), f2: 60, g: 0.4, len: 0.09 });
+    },
+    release: (ctx, out, t, v) =&gt; {
+      noise(ctx, out, t, { f: 1300 * v, q: 1, g: 0.12, len: 0.03 });
+    },
+  },
+  creamy: {
+    press: (ctx, out, t, v, big) =&gt; {
+      noise(ctx, out, t, { f: 1500 * v * (big ? 0.75 : 1), q: 0.7, g: 0.38, len: 0.04, type: "lowpass" });
+      tone(ctx, out, t, { f: 200 * v, f2: 90, g: 0.18, len: 0.06 });
+    },
+    release: (ctx, out, t, v) =&gt; {
+      noise(ctx, out, t, { f: 1800 * v, q: 0.7, g: 0.08, len: 0.025, type: "lowpass" });
+    },
+  },
+  clacky: {
+    press: (ctx, out, t, v, big) =&gt; {
+      noise(ctx, out, t, { f: 3300 * v * (big ? 0.7 : 1), q: 1.6, g: 0.5, len: 0.03 });
+      tone(ctx, out, t, { f: 320 * v, f2: 180, g: 0.12, len: 0.04, type: "triangle" });
+    },
+    release: (ctx, out, t, v) =&gt; {
+      noise(ctx, out, t, { f: 3800 * v, q: 1.4, g: 0.2, len: 0.02 });
+    },
+  },
+  clicky: {
+    press: (ctx, out, t, v, big) =&gt; {
+      noise(ctx, out, t, { f: 5200 * v, q: 3, g: 0.55, len: 0.012 });
+      tone(ctx, out, t, { f: 2600 * v, g: 0.06, len: 0.012, type: "square" });
+      noise(ctx, out, t + 0.02, { f: 2200 * v * (big ? 0.7 : 1), q: 1.2, g: 0.35, len: 0.035 });
+    },
+    release: (ctx, out, t, v) =&gt; {
+      noise(ctx, out, t, { f: 4800 * v, q: 3, g: 0.22, len: 0.01 });
+    },
+  },
+  typewriter: {
+    press: (ctx, out, t, v, _big, code) =&gt; {
+      noise(ctx, out, t, { f: 2600 * v, q: 2, g: 0.5, len: 0.06 });
+      tone(ctx, out, t, { f: 1800 * v, g: 0.045, len: 0.14 });
+      tone(ctx, out, t, { f: 110, f2: 60, g: 0.3, len: 0.07 });
+      if (code === "Enter") {
+        tone(ctx, out, t + 0.03, { f: 2093, g: 0.12, len: 0.9 });
+        tone(ctx, out, t + 0.03, { f: 4186, g: 0.04, len: 0.6 });
+      }
+    },
+    release: (ctx, out, t, v) =&gt; {
+      noise(ctx, out, t, { f: 900 * v, q: 1, g: 0.08, len: 0.03 });
+    },
+  },
+};
+
+const CLICK_FREQ: Record&lt;ComboTier, number&gt; = {
+  0: 880,
+  1: 988,
+  2: 1109,
+  3: 1245,
+};
+
+export function retroClick(ctx: AudioContext, out: AudioNode, t: number, tier: ComboTier) {
+  tone(ctx, out, t, { f: CLICK_FREQ[tier], g: 0.04, len: 0.04, type: "square" });
+}
+
+export function errorBuzz(ctx: AudioContext, out: AudioNode, t: number) {
+  tone(ctx, out, t, { f: 220, g: 0.06, len: 0.08, type: "sawtooth" });
+}
+
+export function completeArpeggio(ctx: AudioContext, out: AudioNode, t: number) {
+  [523, 659, 784].forEach((f, i) =&gt; {
+    tone(ctx, out, t + i * 0.08, { f, g: 0.08, len: 0.12 });
+  });
+}</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 2:</strong> Create <code>src/audio/profiles.ts</code>:</li></ul>
+<pre>import type { SoundProfileId } from "../store/settings/ISettingsStore";
+import { SYNTH, type SynthRecipe } from "./synth";
+
+export interface SampleSet {
+  press: string[];
+  release: string[];
+  spacePress: string;
+  spaceRelease: string;
+  enterPress: string;
+  bell?: string;
+}
+
+export interface SoundProfile {
+  id: SoundProfileId;
+  name: string;
+  description: string;
+  recipe: SynthRecipe | null;
+  samples?: SampleSet;
+}
+
+export function sampleSet(dir: string, withBell = false): SampleSet {
+  const base = `${import.meta.env.BASE_URL}sounds/${dir}/`;
+  return {
+    press: [1, 2, 3, 4].map((n) =&gt; `${base}press-${n}.wav`),
+    release: [1, 2].map((n) =&gt; `${base}release-${n}.wav`),
+    spacePress: `${base}space-press.wav`,
+    spaceRelease: `${base}space-release.wav`,
+    enterPress: `${base}enter-press.wav`,
+    bell: withBell ? `${base}bell.wav` : undefined,
+  };
+}
+
+export const PROFILES: Record&lt;SoundProfileId, SoundProfile&gt; = {
+  thock: { id: "thock", name: "Thock", description: "deep, lubed linear switches", recipe: SYNTH.thock },
+  creamy: { id: "creamy", name: "Creamy", description: "soft, muted tactile bump", recipe: SYNTH.creamy },
+  clacky: { id: "clacky", name: "Clacky", description: "bright, hard-plastic linear", recipe: SYNTH.clacky },
+  clicky: { id: "clicky", name: "Clicky", description: "sharp click on every press", recipe: SYNTH.clicky },
+  typewriter: { id: "typewriter", name: "Typewriter", description: "metal strike, bell on Enter", recipe: SYNTH.typewriter },
+  retro: { id: "retro", name: "Retro beep", description: "Rush's current synth click", recipe: null },
+  off: { id: "off", name: "Off", description: "no typing sounds", recipe: null },
+};
+
+export const PROFILE_ORDER: SoundProfileId[] = [
+  "thock",
+  "creamy",
+  "clacky",
+  "clicky",
+  "typewriter",
+  "retro",
+  "off",
+];</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 3:</strong> Create <code>src/audio/soundEngine.ts</code>:</li></ul>
+<pre>import type { SoundProfileId } from "../store/settings/ISettingsStore";
+import type { ComboTier } from "../utils/comboTier";
+import { PROFILES, type SampleSet } from "./profiles";
+import { completeArpeggio, errorBuzz, retroClick } from "./synth";
+
+export type KeyPhase = "press" | "release";
+
+interface LoadedSamples {
+  press: AudioBuffer[];
+  release: AudioBuffer[];
+  spacePress: AudioBuffer;
+  spaceRelease: AudioBuffer;
+  enterPress: AudioBuffer;
+  bell?: AudioBuffer;
+}
+
+interface AudioGraph {
+  ctx: AudioContext;
+  master: GainNode;
+}
+
+const BIG_KEYS = new Set([
+  "Space",
+  "Enter",
+  "Backspace",
+  "ShiftLeft",
+  "ShiftRight",
+  "Tab",
+  "CapsLock",
+]);
+
+class SoundEngine {
+  private audio: AudioGraph | null = null;
+  private unavailable = false;
+  private profile: SoundProfileId = "thock";
+  private volume = 60;
+  private muted = false;
+  private samples = new Map&lt;SoundProfileId, LoadedSamples | "loading" | "failed"&gt;();
+
+  setProfile = (id: SoundProfileId) =&gt; {
+    this.profile = id;
+    this.loadIfNeeded(id);
+  };
+
+  setVolume = (v: number) =&gt; {
+    this.volume = Math.max(0, Math.min(100, v));
+    this.applyGain();
+  };
+
+  setMuted = (m: boolean) =&gt; {
+    this.muted = m;
+    this.applyGain();
+  };
+
+  key = (phase: KeyPhase, code: string, tier: ComboTier) =&gt; {
+    const recipe = PROFILES[this.profile].recipe;
+    if (!recipe || this.muted) return;
+    const audio = this.ensure();
+    if (!audio) return;
+    const rate = (1 + (Math.random() - 0.5) * 0.06) * (1 + 0.015 * tier);
+    const big = BIG_KEYS.has(code);
+    const loaded = this.samples.get(this.profile);
+    if (loaded &amp;&amp; loaded !== "loading" &amp;&amp; loaded !== "failed") {
+      this.playSample(audio, loaded, phase, code, big, rate);
+      return;
+    }
+    if (phase === "press") recipe.press(audio.ctx, audio.master, audio.ctx.currentTime, rate, big, code);
+    else recipe.release(audio.ctx, audio.master, audio.ctx.currentTime, rate);
+  };
+
+  correctChar = (tier: ComboTier) =&gt; {
+    if (this.profile !== "retro" || this.muted) return;
+    const audio = this.ensure();
+    if (audio) retroClick(audio.ctx, audio.master, audio.ctx.currentTime, tier);
+  };
+
+  error = () =&gt; {
+    if (this.profile === "off" || this.muted) return;
+    const audio = this.ensure();
+    if (audio) errorBuzz(audio.ctx, audio.master, audio.ctx.currentTime);
+  };
+
+  complete = () =&gt; {
+    if (this.muted) return;
+    const audio = this.ensure();
+    if (audio) completeArpeggio(audio.ctx, audio.master, audio.ctx.currentTime);
+  };
+
+  preview = () =&gt; {
+    if (PROFILES[this.profile].recipe) {
+      this.key("press", "KeyA", 0);
+      window.setTimeout(() =&gt; this.key("release", "KeyA", 0), 90);
+    } else if (this.profile === "retro") {
+      this.correctChar(0);
+    }
+  };
+
+  private ensure(): AudioGraph | null {
+    if (this.unavailable) return null;
+    if (!this.audio) {
+      const Ctor = typeof window === "undefined" ? undefined : window.AudioContext;
+      if (!Ctor) {
+        this.unavailable = true;
+        return null;
+      }
+      try {
+        const ctx = new Ctor();
+        const master = ctx.createGain();
+        master.connect(ctx.destination);
+        this.audio = { ctx, master };
+        this.applyGain();
+        this.loadIfNeeded(this.profile);
+      } catch {
+        this.unavailable = true;
+        return null;
+      }
+    }
+    if (this.audio.ctx.state === "suspended") void this.audio.ctx.resume();
+    return this.audio;
+  }
+
+  private applyGain() {
+    if (!this.audio) return;
+    this.audio.master.gain.value = this.muted ? 0 : (this.volume / 100) ** 2 * 1.4;
+  }
+
+  private loadIfNeeded(id: SoundProfileId) {
+    const set = PROFILES[id].samples;
+    if (!set || !this.audio || this.samples.has(id)) return;
+    this.samples.set(id, "loading");
+    void this.load(id, set, this.audio.ctx);
+  }
+
+  private async load(id: SoundProfileId, set: SampleSet, ctx: AudioContext) {
+    const decode = async (url: string) =&gt; {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(url);
+      return ctx.decodeAudioData(await res.arrayBuffer());
+    };
+    try {
+      const [press, release, spacePress, spaceRelease, enterPress, bell] = await Promise.all([
+        Promise.all(set.press.map(decode)),
+        Promise.all(set.release.map(decode)),
+        decode(set.spacePress),
+        decode(set.spaceRelease),
+        decode(set.enterPress),
+        set.bell ? decode(set.bell) : Promise.resolve(undefined),
+      ]);
+      this.samples.set(id, { press, release, spacePress, spaceRelease, enterPress, bell });
+    } catch {
+      this.samples.set(id, "failed");
+    }
+  }
+
+  private playSample(
+    { ctx, master }: AudioGraph,
+    s: LoadedSamples,
+    phase: KeyPhase,
+    code: string,
+    big: boolean,
+    rate: number
+  ) {
+    let buffer: AudioBuffer;
+    let playbackRate = rate;
+    if (code === "Space") {
+      buffer = phase === "press" ? s.spacePress : s.spaceRelease;
+    } else if (code === "Enter" &amp;&amp; phase === "press") {
+      buffer = s.enterPress;
+    } else {
+      const pool = phase === "press" ? s.press : s.release;
+      buffer = pool[Math.floor(Math.random() * pool.length)];
+      if (big) playbackRate *= 0.85;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = playbackRate;
+    src.connect(master);
+    src.start();
+    if (phase === "press" &amp;&amp; code === "Enter" &amp;&amp; s.bell) {
+      const bell = ctx.createBufferSource();
+      bell.buffer = s.bell;
+      bell.connect(master);
+      bell.start(ctx.currentTime + 0.03);
+    }
+  }
+}
+
+export const soundEngine = new SoundEngine();</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 4:</strong> Replace the whole of <code>src/hooks/useSound.ts</code> with:</li></ul>
+<pre>import { useEffect } from "react";
+
+import { soundEngine } from "../audio/soundEngine";
+import useSettingsStore from "../store/settings/settingsStore";
+
+export function useSound() {
+  const soundProfile = useSettingsStore((s) =&gt; s.soundProfile);
+  const volume = useSettingsStore((s) =&gt; s.volume);
+  const muted = useSettingsStore((s) =&gt; s.muted);
+
+  useEffect(() =&gt; {
+    soundEngine.setProfile(soundProfile);
+  }, [soundProfile]);
+
+  useEffect(() =&gt; {
+    soundEngine.setVolume(volume);
+  }, [volume]);
+
+  useEffect(() =&gt; {
+    soundEngine.setMuted(muted);
+  }, [muted]);
+
+  return {
+    correctChar: soundEngine.correctChar,
+    error: soundEngine.error,
+    complete: soundEngine.complete,
+  };
+}</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 5:</strong> In <code>src/useApp.tsx</code>:<ul class="spec-list"><li>Delete the line <code>  const muted = useSettingsStore((s) =&gt; s.muted);</code>.</li></ul><ul class="spec-list"><li>Replace <code>  const { playClick, playError, playComplete } = useSound(muted);</code> with <code>  const { correctChar, error, complete } = useSound();</code>.</li></ul><ul class="spec-list"><li>In <code>onTestEnd</code>, replace <code>playComplete();</code> with <code>complete();</code> and the dependency array <code>[playComplete, saveResult, lang, setTyping]</code> with <code>[complete, saveResult, lang, setTyping]</code>.</li></ul><ul class="spec-list"><li>Replace the <code>onCorrectChar</code> / <code>onWordError</code> block with:</li></ul></li></ul>
+<pre>    onCorrectChar: useCallback(
+      (combo: number) =&gt; correctChar(comboTier(combo)),
+      [correctChar]
+    ),
+    onWordError: error,</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 6:</strong> Verify.</li></ul>
+<pre>rtk pnpm type:check &amp;&amp; rtk pnpm lint &amp;&amp; rtk pnpm test</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Expected: clean, and all tests pass. Then run <code>rtk pnpm dev</code>, open http://localhost:5181, set <code>soundProfile</code> to <code>"retro"</code> in DevTools with <code>localStorage</code> key <code>rush_settings</code> and reload, type a few words, and check that the click with combo pitch-up, the error buzz and the completion arpeggio sound the same as before. No mechanical key sounds yet; those come in Task 3.</p>
+</div>
+<div class="section" id="s6"><div class="section-header"><span class="section-num">06</span><span class="section-title">Task 3: Keystroke wiring</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Files:</strong> create <code>src/components/keyboard3d/keyboardBus.ts</code>; modify <code>src/components/useTypingArena.tsx</code>, <code>src/components/TypingArena.tsx</code>.</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Consumes:</strong> <code>soundEngine.key</code> (Task 2), <code>comboTier</code>.</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Produces:</strong> type <code>BusTone = "ok" | "bad"</code>; <code>registerScene(s)</code>, <code>unregisterScene(s)</code>, <code>pressKey(code: string, tone: BusTone)</code>, <code>releaseKey(code: string)</code>; <code>useTypingArena</code> returns <code>handleKeyUpWrapper</code> and <code>keyboardView</code>.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 1:</strong> Create <code>src/components/keyboard3d/keyboardBus.ts</code>:</li></ul>
+<pre>export type BusTone = "ok" | "bad";
+
+interface PressTarget {
+  press: (code: string, tone: BusTone) =&gt; void;
+  release: (code: string) =&gt; void;
+}
+
+let active: PressTarget | null = null;
+
+export function registerScene(scene: PressTarget) {
+  active = scene;
+}
+
+export function unregisterScene(scene: PressTarget) {
+  if (active === scene) active = null;
+}
+
+export function pressKey(code: string, tone: BusTone) {
+  active?.press(code, tone);
+}
+
+export function releaseKey(code: string) {
+  active?.release(code);
+}</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">The bus is typed structurally (<code>PressTarget</code>), so it has no import from the scene at all and three.js can never leak into the main bundle. <code>KeyboardScene</code> (Task 5) satisfies <code>PressTarget</code> because its <code>KeyTone</code> is the same <code>"ok" | "bad"</code> union.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 2:</strong> In <code>src/components/useTypingArena.tsx</code>, add these imports below the existing ones:</li></ul>
+<pre>import { soundEngine } from "../audio/soundEngine";
+import { comboTier } from "../utils/comboTier";
+import { type BusTone, pressKey, releaseKey } from "./keyboard3d/keyboardBus";</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Add <code>combo,</code> to the destructured parameter list of <code>useTypingArena</code> (after <code>lockedInputs: _lockedInputs,</code>). Under the existing <code>caretStyle</code> selector, add:</p>
+<pre>  const keyboardView = useSettingsStore((s) =&gt; s.keyboardView);</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 3:</strong> In the same file, replace the first line of <code>handleKeyDownWrapper</code>'s body with a feedback block, so the function starts like this:</li></ul>
+<pre>  const handleKeyDownWrapper = (e: React.KeyboardEvent) =&gt; {
+    if (!e.repeat) {
+      const expected = words[currentIndex] ?? "";
+      const tone: BusTone =
+        e.key.length === 1 &amp;&amp; e.key !== " " &amp;&amp; e.key !== expected[currentInput.length]
+          ? "bad"
+          : "ok";
+      soundEngine.key("press", e.code, comboTier(combo));
+      pressKey(e.code, tone);
+    }
+    if (e.key === "Tab") {</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Keep everything after <code>if (e.key === "Tab") {</code> unchanged. Below <code>handleKeyDownWrapper</code>, add:</p>
+<pre>  const handleKeyUpWrapper = (e: React.KeyboardEvent) =&gt; {
+    soundEngine.key("release", e.code, comboTier(combo));
+    releaseKey(e.code);
+  };</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Add <code>keyboardView,</code> and <code>handleKeyUpWrapper,</code> to the returned object.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 4:</strong> In <code>src/components/TypingArena.tsx</code>, add <code>handleKeyUpWrapper,</code> to the destructuring of <code>useTypingArena(props)</code>. On the hidden <code>&lt;input&gt;</code>, add <code>onKeyUp={handleKeyUpWrapper}</code> directly after <code>onKeyDown={handleKeyDownWrapper}</code>. Don't destructure <code>keyboardView</code> here yet; the lint rule rejects unused variables, and Task 6 adds it when it's used.</li></ul>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 5:</strong> Verify.</li></ul>
+<pre>rtk pnpm type:check &amp;&amp; rtk pnpm lint &amp;&amp; rtk pnpm test</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Expected: clean, and all tests pass. In <code>pnpm dev</code>, the default profile is Thock: every key down makes a thock and every key up a soft release; holding a key does not repeat the sound; the error buzz still fires on a wrong word; the Header mute button silences everything.</p>
+</div>
+<div class="section" id="s7"><div class="section-header"><span class="section-num">07</span><span class="section-title">Task 4: Config drawer controls</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Files:</strong> modify <code>src/components/ConfigDrawer.tsx</code>.</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Consumes:</strong> settings actions (Task 1), <code>PROFILES</code>, <code>PROFILE_ORDER</code>, <code>soundEngine</code> (Task 2), <code>COLORWAYS</code>, <code>COLORWAY_ORDER</code> (created in this task, used again by Task 5).</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 1:</strong> Create <code>src/components/keyboard3d/colorways.ts</code>. Task 5 uses the same file.</li></ul>
+<pre>import type { ColorwayId } from "../../store/settings/ISettingsStore";
+
+export interface Colorway {
+  name: string;
+  light: boolean;
+  exposure: number;
+  env: number;
+  sun: number;
+  case: number;
+  caseMetal: number;
+  caseRough: number;
+  plate: number;
+  alpha: number;
+  mod: number;
+  acc: number;
+  legendAlpha: string;
+  legendMod: string;
+  legendAcc: string;
+  swatch: [string, string, string];
+}
+
+export const COLORWAY_ORDER: ColorwayId[] = ["carbon", "retro", "arctic"];
+
+export const COLORWAYS: Record&lt;ColorwayId, Colorway&gt; = {
+  carbon: {
+    name: "Carbon",
+    light: false,
+    exposure: 1.05,
+    env: 0.8,
+    sun: 2.4,
+    case: 0x4a515c,
+    caseMetal: 0.9,
+    caseRough: 0.32,
+    plate: 0x0a0c0f,
+    alpha: 0x2a3038,
+    mod: 0x4a525e,
+    acc: 0xf5a623,
+    legendAlpha: "#b8c2cf",
+    legendMod: "#dde3ea",
+    legendAcc: "#2a1a05",
+    swatch: ["#2a3038", "#4a525e", "#f5a623"],
+  },
+  retro: {
+    name: "Retro",
+    light: true,
+    exposure: 0.72,
+    env: 0.45,
+    sun: 1.6,
+    case: 0xbdb5a2,
+    caseMetal: 0.25,
+    caseRough: 0.5,
+    plate: 0x2d2a24,
+    alpha: 0xece6d8,
+    mod: 0xa6a292,
+    acc: 0xe1622a,
+    legendAlpha: "#4a4438",
+    legendMod: "#2e2c25",
+    legendAcc: "#fff5ec",
+    swatch: ["#ece6d8", "#a6a292", "#e1622a"],
+  },
+  arctic: {
+    name: "Arctic",
+    light: true,
+    exposure: 0.7,
+    env: 0.45,
+    sun: 1.6,
+    case: 0xc4cad3,
+    caseMetal: 0.75,
+    caseRough: 0.28,
+    plate: 0x1d2229,
+    alpha: 0xf5f7fa,
+    mod: 0xc5ccd6,
+    acc: 0x2dd4bf,
+    legendAlpha: "#5b6574",
+    legendMod: "#2f3743",
+    legendAcc: "#05322c",
+    swatch: ["#f5f7fa", "#c5ccd6", "#2dd4bf"],
+  },
+};</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 2:</strong> In <code>ConfigDrawer.tsx</code>, extend the settings type import and add new imports:</li></ul>
+<pre>import { PROFILES, PROFILE_ORDER } from "../audio/profiles";
+import { soundEngine } from "../audio/soundEngine";
+import type {
+  CaretStyle,
+  KeyboardView,
+  SoundProfileId,
+  VisualMode,
+} from "../store/settings/ISettingsStore";
+import { COLORWAYS, COLORWAY_ORDER } from "./keyboard3d/colorways";</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">(Replace the existing <code>import type { CaretStyle, VisualMode } ...</code> line with the multi-name import above.)</p>
+<p style="color:var(--text-muted);margin-bottom:14px">Add a constant under <code>WORD_OPTIONS</code>:</p>
+<pre>const KEYBOARD_VIEWS: KeyboardView[] = ["compact", "showcase", "off"];</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 3:</strong> Add selectors under the existing ones in the Store block:</li></ul>
+<pre>  const keyboardView = useSettingsStore((s) =&gt; s.keyboardView);
+  const colorway = useSettingsStore((s) =&gt; s.colorway);
+  const soundProfile = useSettingsStore((s) =&gt; s.soundProfile);
+  const volume = useSettingsStore((s) =&gt; s.volume);
+  const setKeyboardView = useSettingsStore((s) =&gt; s.setKeyboardView);
+  const setColorway = useSettingsStore((s) =&gt; s.setColorway);
+  const setSoundProfile = useSettingsStore((s) =&gt; s.setSoundProfile);
+  const setVolume = useSettingsStore((s) =&gt; s.setVolume);</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Add handlers after <code>handleCaretStyleChange</code>:</p>
+<pre>  const handleSoundProfileChange = useCallback(
+    (id: SoundProfileId) =&gt; {
+      setSoundProfile(id);
+      soundEngine.setProfile(id);
+      soundEngine.preview();
+    },
+    [setSoundProfile]
+  );
+
+  const handleVolumeChange = useCallback(
+    (v: number) =&gt; {
+      setVolume(v);
+      soundEngine.setVolume(v);
+    },
+    [setVolume]
+  );</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 4:</strong> Insert the following JSX directly before the existing <code>{/* Sudden death */}</code> line (do not add any JSX comments of your own):</li></ul>
+<pre>            &lt;div className="mb-5"&gt;
+              &lt;div className="text-text-muted mb-2 text-[10px] tracking-widest uppercase"&gt;
+                Keyboard
+              &lt;/div&gt;
+              &lt;div className="flex flex-wrap gap-2"&gt;
+                {KEYBOARD_VIEWS.map((v) =&gt; (
+                  &lt;button
+                    key={v}
+                    onClick={() =&gt; setKeyboardView(v)}
+                    className={cn(
+                      "cursor-pointer rounded-lg border px-4 py-1.5 text-xs transition-colors",
+                      keyboardView === v
+                        ? "border-signal bg-signal-soft text-signal"
+                        : "border-line text-text-muted hover:text-text-primary"
+                    )}
+                  &gt;
+                    {v}
+                  &lt;/button&gt;
+                ))}
+              &lt;/div&gt;
+              &lt;div className="mt-2 flex flex-wrap gap-2"&gt;
+                {COLORWAY_ORDER.map((id) =&gt; (
+                  &lt;button
+                    key={id}
+                    onClick={() =&gt; setColorway(id)}
+                    title={COLORWAYS[id].name}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors",
+                      colorway === id
+                        ? "border-signal bg-signal-soft text-signal"
+                        : "border-line text-text-muted hover:text-text-primary"
+                    )}
+                  &gt;
+                    &lt;span className="flex gap-0.5"&gt;
+                      {COLORWAYS[id].swatch.map((c) =&gt; (
+                        &lt;span
+                          key={c}
+                          className="h-2.5 w-2.5 rounded-sm"
+                          style={{ background: c }}
+                        /&gt;
+                      ))}
+                    &lt;/span&gt;
+                    {COLORWAYS[id].name.toLowerCase()}
+                  &lt;/button&gt;
+                ))}
+              &lt;/div&gt;
+            &lt;/div&gt;
+
+            &lt;div className="mb-5"&gt;
+              &lt;div className="text-text-muted mb-2 text-[10px] tracking-widest uppercase"&gt;
+                Sound
+              &lt;/div&gt;
+              &lt;div className="flex flex-wrap gap-2"&gt;
+                {PROFILE_ORDER.map((id) =&gt; (
+                  &lt;button
+                    key={id}
+                    onClick={() =&gt; handleSoundProfileChange(id)}
+                    title={PROFILES[id].description}
+                    className={cn(
+                      "cursor-pointer rounded-lg border px-4 py-1.5 text-xs transition-colors",
+                      soundProfile === id
+                        ? "border-signal bg-signal-soft text-signal"
+                        : "border-line text-text-muted hover:text-text-primary"
+                    )}
+                  &gt;
+                    {PROFILES[id].name.toLowerCase()}
+                  &lt;/button&gt;
+                ))}
+              &lt;/div&gt;
+              &lt;div className="text-text-muted mt-2 text-[11px]"&gt;
+                {PROFILES[soundProfile].description}
+              &lt;/div&gt;
+              &lt;div className="mt-3 flex items-center gap-3"&gt;
+                &lt;span className="text-text-muted text-[10px] tracking-widest uppercase"&gt;
+                  Volume
+                &lt;/span&gt;
+                &lt;input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={volume}
+                  onChange={(e) =&gt; handleVolumeChange(Number(e.target.value))}
+                  onPointerUp={() =&gt; soundEngine.preview()}
+                  aria-label="Volume"
+                  className="accent-signal w-40 cursor-pointer"
+                /&gt;
+                &lt;span className="text-signal w-8 text-right text-xs tabular-nums"&gt;
+                  {volume}
+                &lt;/span&gt;
+              &lt;/div&gt;
+            &lt;/div&gt;
+</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 5:</strong> Verify.</li></ul>
+<pre>rtk pnpm type:check &amp;&amp; rtk pnpm lint &amp;&amp; rtk pnpm test</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Expected: clean. In <code>pnpm dev</code>, open the config drawer and check:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>Each sound chip previews a press and release (Retro previews one beep; Off is silent), and the description line updates.</li><li>The volume slider changes loudness and previews on release.</li><li>The view and colourway chips highlight. They have no visible effect until Task 6.</li><li>Reloading keeps all four settings.</li></ul>
+</div>
+<div class="section" id="s8"><div class="section-header"><span class="section-num">08</span><span class="section-title">Task 5: 3D scene</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Files:</strong> create <code>src/components/keyboard3d/layout.ts</code>, <code>src/components/keyboard3d/legendAtlas.ts</code>, <code>src/components/keyboard3d/KeyboardScene.ts</code>. (<code>colorways.ts</code> already exists from Task 4.)</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Consumes:</strong> <code>ColorwayId</code> (Task 1), <code>COLORWAYS</code> (Task 4).</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Produces:</strong> <code>KeyboardScene</code> with:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li><strong>Constructor:</strong> <code>new KeyboardScene(container: HTMLElement, opts: KeyboardSceneOptions)</code></li><li><strong>Methods:</strong> <code>press(code, tone: KeyTone)</code>, <code>release(code)</code>, <code>releaseAll()</code>, <code>setMode(mode: StageMode)</code>, <code>setColorway(id)</code>, <code>setVolume(v)</code>, <code>resize()</code>, <code>dispose()</code></li><li><strong>Callbacks:</strong> <code>onKnobWheel: ((delta: number) =&gt; void) | null</code>, <code>onContextLost: (() =&gt; void) | null</code></li><li><strong>Types:</strong> <code>KeyTone = "ok" | "bad"</code>, <code>StageMode = "compact" | "showcase-idle" | "showcase-running"</code>, <code>KeyboardSceneOptions = { colorway; volume; mode }</code></li></ul>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 1:</strong> Create <code>src/components/keyboard3d/layout.ts</code>:</li></ul>
+<pre>export type KeyClass = "alpha" | "mod" | "acc";
+
+export interface KeyDef {
+  kind: "key";
+  code: string;
+  label: string;
+  units: number;
+  cls: KeyClass;
+  shift?: string;
+}
+
+export interface SpacerDef {
+  kind: "spacer";
+  units: number;
+}
+
+export interface KnobDef {
+  kind: "knob";
+}
+
+export type RowItem = KeyDef | SpacerDef | KnobDef;
+
+const k = (
+  code: string,
+  label: string,
+  units = 1,
+  cls: KeyClass = "alpha",
+  shift?: string
+): KeyDef =&gt; ({ kind: "key", code, label, units, cls, shift });
+
+const sp = (units: number): SpacerDef =&gt; ({ kind: "spacer", units });
+
+const knob: KnobDef = { kind: "knob" };
+
+export const LAYOUT: RowItem[][] = [
+  [
+    k("Escape", "Esc", 1, "acc"),
+    sp(0.35),
+    k("F1", "F1", 1, "mod"),
+    k("F2", "F2", 1, "mod"),
+    k("F3", "F3", 1, "mod"),
+    k("F4", "F4", 1, "mod"),
+    sp(0.25),
+    k("F5", "F5"),
+    k("F6", "F6"),
+    k("F7", "F7"),
+    k("F8", "F8"),
+    sp(0.25),
+    k("F9", "F9", 1, "mod"),
+    k("F10", "F10", 1, "mod"),
+    k("F11", "F11", 1, "mod"),
+    k("F12", "F12", 1, "mod"),
+    sp(0.15),
+    k("Delete", "Del", 1, "mod"),
+    knob,
+  ],
+  [
+    k("Backquote", "`", 1, "alpha", "~"),
+    k("Digit1", "1", 1, "alpha", "!"),
+    k("Digit2", "2", 1, "alpha", "@"),
+    k("Digit3", "3", 1, "alpha", "#"),
+    k("Digit4", "4", 1, "alpha", "$"),
+    k("Digit5", "5", 1, "alpha", "%"),
+    k("Digit6", "6", 1, "alpha", "^"),
+    k("Digit7", "7", 1, "alpha", "&amp;"),
+    k("Digit8", "8", 1, "alpha", "*"),
+    k("Digit9", "9", 1, "alpha", "("),
+    k("Digit0", "0", 1, "alpha", ")"),
+    k("Minus", "-", 1, "alpha", "_"),
+    k("Equal", "=", 1, "alpha", "+"),
+    k("Backspace", "⌫", 2, "mod"),
+    k("PageUp", "PgUp", 1, "mod"),
+  ],
+  [
+    k("Tab", "Tab", 1.5, "mod"),
+    k("KeyQ", "Q"),
+    k("KeyW", "W"),
+    k("KeyE", "E"),
+    k("KeyR", "R"),
+    k("KeyT", "T"),
+    k("KeyY", "Y"),
+    k("KeyU", "U"),
+    k("KeyI", "I"),
+    k("KeyO", "O"),
+    k("KeyP", "P"),
+    k("BracketLeft", "[", 1, "alpha", "{"),
+    k("BracketRight", "]", 1, "alpha", "}"),
+    k("Backslash", "\\", 1.5, "alpha", "|"),
+    k("PageDown", "PgDn", 1, "mod"),
+  ],
+  [
+    k("CapsLock", "Caps", 1.75, "mod"),
+    k("KeyA", "A"),
+    k("KeyS", "S"),
+    k("KeyD", "D"),
+    k("KeyF", "F"),
+    k("KeyG", "G"),
+    k("KeyH", "H"),
+    k("KeyJ", "J"),
+    k("KeyK", "K"),
+    k("KeyL", "L"),
+    k("Semicolon", ";", 1, "alpha", ":"),
+    k("Quote", "'", 1, "alpha", '"'),
+    k("Enter", "Enter", 2.25, "acc"),
+    k("Home", "Home", 1, "mod"),
+  ],
+  [
+    k("ShiftLeft", "Shift", 2.25, "mod"),
+    k("KeyZ", "Z"),
+    k("KeyX", "X"),
+    k("KeyC", "C"),
+    k("KeyV", "V"),
+    k("KeyB", "B"),
+    k("KeyN", "N"),
+    k("KeyM", "M"),
+    k("Comma", ",", 1, "alpha", "&lt;"),
+    k("Period", ".", 1, "alpha", "&gt;"),
+    k("Slash", "/", 1, "alpha", "?"),
+    k("ShiftRight", "Shift", 1.75, "mod"),
+    k("ArrowUp", "↑", 1, "mod"),
+    k("End", "End", 1, "mod"),
+  ],
+  [
+    k("ControlLeft", "Ctrl", 1.25, "mod"),
+    k("AltLeft", "Opt", 1.25, "mod"),
+    k("MetaLeft", "Cmd", 1.25, "mod"),
+    k("Space", "", 6.25),
+    k("MetaRight", "Cmd", 1, "mod"),
+    k("Fn", "Fn", 1, "mod"),
+    k("ControlRight", "Ctrl", 1, "mod"),
+    k("ArrowLeft", "←", 1, "mod"),
+    k("ArrowDown", "↓", 1, "mod"),
+    k("ArrowRight", "→", 1, "mod"),
+  ],
+];</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Every row sums to 16 units (row 0: 1 + 0.35 + 4 + 0.25 + 4 + 0.25 + 4 + 0.15 + 1 + knob 1).</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 2:</strong> Create <code>src/components/keyboard3d/legendAtlas.ts</code>:</li></ul>
+<pre>import * as THREE from "three";
+
+import type { KeyClass } from "./layout";
+
+export interface LegendColors {
+  alpha: string;
+  mod: string;
+  acc: string;
+}
+
+interface LegendEntry {
+  label: string;
+  shift?: string;
+  cls: KeyClass;
+}
+
+const SIZE = 2048;
+const CELL = 128;
+const PER_ROW = SIZE / CELL;
+const FONT = "'Geist Variable', Inter, system-ui, sans-serif";
+
+export class LegendAtlas {
+  readonly texture: THREE.CanvasTexture;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly entries: LegendEntry[] = [];
+  private colors: LegendColors | null = null;
+  private readonly onRedraw: () =&gt; void;
+  private disposed = false;
+
+  constructor(onRedraw: () =&gt; void) {
+    this.onRedraw = onRedraw;
+    this.canvas = document.createElement("canvas");
+    this.canvas.width = SIZE;
+    this.canvas.height = SIZE;
+    this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    this.texture.anisotropy = 8;
+    void document.fonts.ready.then(() =&gt; {
+      if (this.disposed || !this.colors) return;
+      this.draw(this.colors);
+      this.onRedraw();
+    });
+  }
+
+  register(entry: LegendEntry): number {
+    this.entries.push(entry);
+    return this.entries.length - 1;
+  }
+
+  applyUv(geometry: THREE.PlaneGeometry, cell: number) {
+    const col = cell % PER_ROW;
+    const row = Math.floor(cell / PER_ROW);
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i &lt; uv.count; i++) {
+      uv.setXY(
+        i,
+        (col + uv.getX(i)) / PER_ROW,
+        1 - (row + 1) / PER_ROW + uv.getY(i) / PER_ROW
+      );
+    }
+    uv.needsUpdate = true;
+  }
+
+  draw(colors: LegendColors) {
+    this.colors = colors;
+    const g = this.canvas.getContext("2d");
+    if (!g) return;
+    g.clearRect(0, 0, SIZE, SIZE);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    this.entries.forEach((e, i) =&gt; {
+      const cx = (i % PER_ROW) * CELL + CELL / 2;
+      const cy = Math.floor(i / PER_ROW) * CELL + CELL / 2;
+      g.fillStyle = e.cls === "acc" ? colors.acc : e.cls === "mod" ? colors.mod : colors.alpha;
+      if (e.shift) {
+        g.font = `600 40px ${FONT}`;
+        g.fillText(e.shift, cx, cy - 24);
+        g.font = `600 46px ${FONT}`;
+        g.fillText(e.label, cx, cy + 22);
+      } else if (e.label.length === 1) {
+        g.font = `600 62px ${FONT}`;
+        g.fillText(e.label, cx, cy);
+      } else {
+        g.font = `600 38px ${FONT}`;
+        g.fillText(e.label, cx, cy);
+      }
+    });
+    this.texture.needsUpdate = true;
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.texture.dispose();
+  }
+}</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 3:</strong> Create <code>src/components/keyboard3d/KeyboardScene.ts</code>:</li></ul>
+<pre>import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+
+import type { ColorwayId } from "../../store/settings/ISettingsStore";
+import { COLORWAYS } from "./colorways";
+import { type KeyClass, LAYOUT } from "./layout";
+import { LegendAtlas } from "./legendAtlas";
+
+export type KeyTone = "ok" | "bad";
+
+export type StageMode = "compact" | "showcase-idle" | "showcase-running";
+
+export interface KeyboardSceneOptions {
+  colorway: ColorwayId;
+  volume: number;
+  mode: StageMode;
+}
+
+interface KeyEntry {
+  cls: KeyClass;
+  mesh: THREE.Mesh;
+  mat: THREE.MeshStandardMaterial;
+  under: THREE.MeshBasicMaterial;
+  halo: THREE.MeshBasicMaterial;
+  baseY: number;
+  down: boolean;
+  glow: number;
+}
+
+const BOARD_W = 16;
+const MARGIN = 0.6;
+const PLATE_Y = 0.02;
+const CAP_DEPTH = 0.9;
+const KEY_GAP = 0.1;
+const TRAVEL = 0.16;
+const ROW_HEIGHT = [0.52, 0.52, 0.48, 0.45, 0.48, 0.5];
+const ROW_TILT = [0.16, 0.12, 0.05, 0, -0.06, -0.1];
+const rowZ = (r: number) =&gt; r + (r &gt; 0 ? 0.3 : 0);
+const BOARD_D = rowZ(5) + 1;
+const LOOK_AT = new THREE.Vector3(0, -0.2, 0.4);
+const AMBER = new THREE.Color(0xf5a623);
+const RED = new THREE.Color(0xf43f5e);
+
+function roundedRect(w: number, h: number, r: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const x = -w / 2;
+  const y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+function makeGlowTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext("2d");
+  if (g) {
+    const grd = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+    grd.addColorStop(0, "rgba(255,255,255,1)");
+    grd.addColorStop(0.5, "rgba(255,255,255,.45)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 128, 128);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+export class KeyboardScene {
+  onKnobWheel: ((delta: number) =&gt; void) | null = null;
+  onContextLost: (() =&gt; void) | null = null;
+
+  private readonly container: HTMLElement;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(28, 2, 0.1, 200);
+  private readonly controls: OrbitControls;
+  private readonly sun: THREE.DirectionalLight;
+  private readonly caseMat = new THREE.MeshStandardMaterial();
+  private readonly plateMat = new THREE.MeshStandardMaterial({ metalness: 0.5, roughness: 0.6 });
+  private readonly atlas = new LegendAtlas(() =&gt; this.wake());
+  private readonly legendMat: THREE.MeshStandardMaterial;
+  private readonly glowTex = makeGlowTexture();
+  private readonly capCache = new Map&lt;string, RoundedBoxGeometry&gt;();
+  private readonly keys: KeyEntry[] = [];
+  private readonly byCode = new Map&lt;string, KeyEntry&gt;();
+  private readonly knob = new THREE.Group();
+  private readonly clock = new THREE.Clock();
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly camGoal = new THREE.Vector3();
+  private readonly timers = new Set&lt;number&gt;();
+  private readonly resizeObserver: ResizeObserver;
+  private colorway: ColorwayId;
+  private mode: StageMode;
+  private knobTarget = 0;
+  private camAnim = 0;
+  private raf = 0;
+  private framed = false;
+  private disposed = false;
+
+  constructor(container: HTMLElement, opts: KeyboardSceneOptions) {
+    this.container = container;
+    this.colorway = opts.colorway;
+    this.mode = opts.mode;
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.setClearColor(0x000000, 0);
+    const canvas = this.renderer.domElement;
+    canvas.tabIndex = -1;
+    canvas.style.display = "block";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.outline = "none";
+    container.appendChild(canvas);
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(room, 0.04).texture;
+    pmrem.dispose();
+    room.dispose();
+
+    this.scene.add(new THREE.HemisphereLight(0xdfe7f2, 0x0b0f14, 0.55));
+    this.sun = new THREE.DirectionalLight(0xfff4e6, 2.4);
+    this.sun.position.set(-7, 14, 9);
+    this.sun.castShadow = true;
+    Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 10, bottom: -10, near: 1, far: 50 });
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.02;
+    this.sun.shadow.radius = 5;
+    this.scene.add(this.sun);
+    const rim = new THREE.DirectionalLight(0x9fc6ff, 0.6);
+    rim.position.set(9, 5, -10);
+    this.scene.add(rim);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.ShadowMaterial({ opacity: 0.55 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.96;
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+
+    const board = new THREE.Group();
+    board.rotation.x = 0.07;
+    this.scene.add(board);
+
+    this.legendMat = new THREE.MeshStandardMaterial({
+      map: this.atlas.texture,
+      transparent: true,
+      roughness: 0.6,
+      depthWrite: false,
+    });
+    this.buildCase(board);
+    this.buildKeys(board);
+
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.enablePan = false;
+    this.controls.minPolarAngle = 0.25;
+    this.controls.maxPolarAngle = 1.25;
+    this.controls.minDistance = 12;
+    this.controls.maxDistance = 60;
+    this.controls.autoRotateSpeed = 0.6;
+    this.controls.addEventListener("start", this.onControlsStart);
+    this.controls.addEventListener("change", this.onControlsChange);
+
+    canvas.addEventListener("wheel", this.onWheel, { capture: true, passive: false });
+    canvas.addEventListener("dblclick", this.onDoubleClick);
+    canvas.addEventListener("webglcontextlost", this.onContextLostEvent);
+    document.addEventListener("visibilitychange", this.onVisibility);
+
+    this.applyQuality();
+    this.setColorway(opts.colorway);
+    this.setVolume(opts.volume);
+    this.knob.rotation.y = this.knobTarget;
+
+    this.resizeObserver = new ResizeObserver(() =&gt; this.resize());
+    this.resizeObserver.observe(container);
+    this.resize();
+  }
+
+  press(code: string, tone: KeyTone) {
+    const k = this.byCode.get(code);
+    if (!k) return;
+    k.down = true;
+    this.light(k, tone, 1);
+    if (this.mode === "showcase-idle") this.ripple(k);
+    this.wake();
+  }
+
+  release(code: string) {
+    const k = this.byCode.get(code);
+    if (!k) return;
+    k.down = false;
+    this.wake();
+  }
+
+  releaseAll() {
+    for (const k of this.keys) k.down = false;
+    this.wake();
+  }
+
+  setMode(mode: StageMode) {
+    this.mode = mode;
+    this.applyQuality();
+    this.frameCamera(false);
+    this.wake();
+  }
+
+  setColorway(id: ColorwayId) {
+    this.colorway = id;
+    const c = COLORWAYS[id];
+    this.caseMat.color.setHex(c.case);
+    this.caseMat.metalness = c.caseMetal;
+    this.caseMat.roughness = c.caseRough;
+    this.plateMat.color.setHex(c.plate);
+    this.renderer.toneMappingExposure = c.exposure;
+    this.scene.environmentIntensity = c.env;
+    this.sun.intensity = c.sun;
+    const blending = c.light ? THREE.NormalBlending : THREE.AdditiveBlending;
+    for (const k of this.keys) {
+      k.mat.color.setHex(k.cls === "acc" ? c.acc : k.cls === "mod" ? c.mod : c.alpha);
+      k.under.blending = blending;
+      k.halo.blending = blending;
+      k.under.needsUpdate = true;
+      k.halo.needsUpdate = true;
+    }
+    this.atlas.draw({ alpha: c.legendAlpha, mod: c.legendMod, acc: c.legendAcc });
+    this.wake();
+  }
+
+  setVolume(v: number) {
+    this.knobTarget = THREE.MathUtils.degToRad(135 - v * 2.7);
+    this.wake();
+  }
+
+  resize() {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.frameCamera(!this.framed);
+    this.framed = true;
+    this.wake();
+  }
+
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.timers.forEach((t) =&gt; window.clearTimeout(t));
+    this.timers.clear();
+    this.resizeObserver.disconnect();
+    const canvas = this.renderer.domElement;
+    canvas.removeEventListener("wheel", this.onWheel, { capture: true });
+    canvas.removeEventListener("dblclick", this.onDoubleClick);
+    canvas.removeEventListener("webglcontextlost", this.onContextLostEvent);
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.controls.removeEventListener("start", this.onControlsStart);
+    this.controls.removeEventListener("change", this.onControlsChange);
+    this.controls.dispose();
+    const geometries = new Set&lt;THREE.BufferGeometry&gt;();
+    const materials = new Set&lt;THREE.Material&gt;();
+    this.scene.traverse((o) =&gt; {
+      if (o instanceof THREE.Mesh) {
+        geometries.add(o.geometry);
+        const list: THREE.Material[] = Array.isArray(o.material) ? o.material : [o.material];
+        list.forEach((m) =&gt; materials.add(m));
+      }
+    });
+    geometries.forEach((g) =&gt; g.dispose());
+    materials.forEach((m) =&gt; m.dispose());
+    this.atlas.dispose();
+    this.glowTex.dispose();
+    this.scene.environment?.dispose();
+    this.sun.shadow.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.dispose();
+    canvas.remove();
+  }
+
+  private readonly onControlsStart = () =&gt; {
+    this.controls.autoRotate = false;
+    this.camAnim = 0;
+    this.wake();
+  };
+
+  private readonly onControlsChange = () =&gt; this.wake();
+
+  private readonly onDoubleClick = () =&gt; {
+    this.frameCamera(false);
+    this.wake();
+  };
+
+  private readonly onVisibility = () =&gt; {
+    if (!document.hidden) this.wake();
+  };
+
+  private readonly onContextLostEvent = (e: Event) =&gt; {
+    e.preventDefault();
+    this.onContextLost?.();
+  };
+
+  private readonly onWheel = (e: WheelEvent) =&gt; {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this.raycaster.setFromCamera(ndc, this.camera);
+    if (this.raycaster.intersectObject(this.knob, true).length === 0) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    this.onKnobWheel?.(e.deltaY &lt; 0 ? 4 : -4);
+  };
+
+  private readonly tick = () =&gt; {
+    this.raf = 0;
+    if (this.disposed) return;
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const emissive = COLORWAYS[this.colorway].light ? 0.55 : 0.9;
+    let busy = false;
+    for (const k of this.keys) {
+      const target = k.baseY - (k.down ? TRAVEL : 0);
+      const y = k.mesh.position.y;
+      if (Math.abs(target - y) &gt; 0.0005) {
+        k.mesh.position.y = y + (target - y) * Math.min(1, dt * (k.down ? 70 : 20));
+        busy = true;
+      } else {
+        k.mesh.position.y = target;
+      }
+      if (k.glow &gt; 0) {
+        k.glow = Math.max(0, k.glow - dt * (k.down ? 0.3 : 2.2));
+        busy = true;
+      }
+      k.mat.emissiveIntensity = k.glow * emissive;
+      k.under.opacity = k.glow;
+      k.halo.opacity = k.glow * 0.4;
+    }
+    const kr = this.knob.rotation.y;
+    if (Math.abs(this.knobTarget - kr) &gt; 0.001) {
+      this.knob.rotation.y = kr + (this.knobTarget - kr) * Math.min(1, dt * 12);
+      busy = true;
+    }
+    if (this.camAnim &gt; 0) {
+      this.camAnim -= dt;
+      this.camera.position.lerp(this.camGoal, Math.min(1, dt * 4));
+      this.camera.lookAt(LOOK_AT);
+      busy = true;
+    }
+    if (this.controls.update() || this.controls.autoRotate) busy = true;
+    this.renderer.render(this.scene, this.camera);
+    if (busy &amp;&amp; !document.hidden &amp;&amp; !this.raf) this.raf = requestAnimationFrame(this.tick);
+  };
+
+  private wake() {
+    if (this.raf || this.disposed) return;
+    this.clock.getDelta();
+    this.raf = requestAnimationFrame(this.tick);
+  }
+
+  private applyQuality() {
+    const showcase = this.mode === "showcase-idle";
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, showcase ? 2 : 1.5));
+    const size = showcase ? 2048 : 1024;
+    if (this.sun.shadow.mapSize.x !== size) {
+      this.sun.shadow.mapSize.set(size, size);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+  }
+
+  private fitDistance(width: number) {
+    const v = THREE.MathUtils.degToRad(this.camera.fov);
+    const hfov = 2 * Math.atan(Math.tan(v / 2) * this.camera.aspect);
+    return Math.max(width / 2 / Math.tan(hfov / 2), (7.8 / Math.tan(v / 2) / 2) * 1.1);
+  }
+
+  private frameCamera(instant: boolean) {
+    const idle = this.mode === "showcase-idle";
+    const polar = THREE.MathUtils.degToRad(idle ? 54 : 44);
+    const az = THREE.MathUtils.degToRad(idle ? -22 : -6);
+    const d = this.fitDistance(idle ? 23 : 21);
+    this.camGoal
+      .set(d * Math.sin(polar) * Math.sin(az), d * Math.cos(polar), d * Math.sin(polar) * Math.cos(az))
+      .add(LOOK_AT);
+    this.controls.target.copy(LOOK_AT);
+    this.controls.autoRotate = idle;
+    this.controls.enableZoom = idle;
+    if (instant) {
+      this.camera.position.copy(this.camGoal);
+      this.camera.lookAt(LOOK_AT);
+      this.camAnim = 0;
+    } else {
+      this.camAnim = 1.2;
+    }
+  }
+
+  private light(k: KeyEntry, tone: KeyTone, strength: number) {
+    const c = tone === "bad" ? RED : AMBER;
+    k.mat.emissive.copy(c);
+    k.under.color.copy(c);
+    k.halo.color.copy(c);
+    k.glow = Math.max(k.glow, strength);
+  }
+
+  private ripple(src: KeyEntry) {
+    const p = src.mesh.position;
+    for (const k of this.keys) {
+      if (k === src) continue;
+      const d = Math.hypot(k.mesh.position.x - p.x, k.mesh.position.z - p.z);
+      if (d &gt; 3.2) continue;
+      const id = window.setTimeout(() =&gt; {
+        this.timers.delete(id);
+        this.light(k, "ok", 0.55 * (1 - d / 3.2));
+        this.wake();
+      }, d * 70);
+      this.timers.add(id);
+    }
+  }
+
+  private capGeometry(w: number, h: number): RoundedBoxGeometry {
+    const id = `${w}_${h}`;
+    const cached = this.capCache.get(id);
+    if (cached) return cached;
+    const g = new RoundedBoxGeometry(w, h, CAP_DEPTH, 3, 0.075);
+    const pos = g.attributes.position;
+    for (let i = 0; i &lt; pos.count; i++) {
+      const t = (pos.getY(i) + h / 2) / h;
+      pos.setX(i, pos.getX(i) * (1 - t * ((2 * 0.11) / w)));
+      pos.setZ(i, pos.getZ(i) * (1 - t * ((2 * 0.12) / CAP_DEPTH)));
+    }
+    pos.needsUpdate = true;
+    this.capCache.set(id, g);
+    return g;
+  }
+
+  private buildCase(board: THREE.Group) {
+    const base = new THREE.Mesh(
+      new RoundedBoxGeometry(BOARD_W + 2 * MARGIN, 0.95, BOARD_D + 2 * MARGIN, 6, 0.28),
+      this.caseMat
+    );
+    base.position.y = -0.475;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    board.add(base);
+
+    const outer = roundedRect(BOARD_W + 2 * MARGIN - 0.12, BOARD_D + 2 * MARGIN - 0.12, 0.26);
+    outer.holes.push(roundedRect(BOARD_W + 0.22, BOARD_D + 0.22, 0.12));
+    const ringGeo = new THREE.ExtrudeGeometry(outer, {
+      depth: 0.36,
+      bevelEnabled: true,
+      bevelThickness: 0.06,
+      bevelSize: 0.06,
+      bevelSegments: 4,
+      curveSegments: 12,
+    });
+    ringGeo.rotateX(-Math.PI / 2);
+    const ring = new THREE.Mesh(ringGeo, this.caseMat);
+    ring.position.y = -0.02;
+    ring.castShadow = true;
+    ring.receiveShadow = true;
+    board.add(ring);
+
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(BOARD_W + 0.2, 0.04, BOARD_D + 0.2), this.plateMat);
+    plate.position.y = PLATE_Y - 0.02;
+    plate.receiveShadow = true;
+    board.add(plate);
+  }
+
+  private buildKnob(board: THREE.Group, x: number, z: number) {
+    this.knob.position.set(x, PLATE_Y, z);
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.4, 0.42, 0.62, 64),
+      new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 1, roughness: 0.22 })
+    );
+    body.position.y = 0.31;
+    body.castShadow = true;
+    const top = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.4, 0.04, 64),
+      new THREE.MeshStandardMaterial({ color: 0xaeb4bd, metalness: 1, roughness: 0.35 })
+    );
+    top.position.y = 0.64;
+    const indicator = new THREE.Mesh(
+      new THREE.BoxGeometry(0.05, 0.02, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0xf5a623, emissive: 0xf5a623, emissiveIntensity: 2.2 })
+    );
+    indicator.position.set(0, 0.665, -0.2);
+    this.knob.add(body, top, indicator);
+    board.add(this.knob);
+  }
+
+  private buildKeys(board: THREE.Group) {
+    LAYOUT.forEach((row, r) =&gt; {
+      let cursor = 0;
+      for (const item of row) {
+        if (item.kind === "spacer") {
+          cursor += item.units;
+          continue;
+        }
+        const units = item.kind === "knob" ? 1 : item.units;
+        const x = cursor + units / 2 - BOARD_W / 2;
+        const z = rowZ(r) + 0.5 - BOARD_D / 2;
+        cursor += units;
+        if (item.kind === "knob") {
+          this.buildKnob(board, x, z);
+          continue;
+        }
+        const w = units - KEY_GAP;
+        const h = ROW_HEIGHT[r];
+        const mat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, emissive: 0x000000 });
+        const mesh = new THREE.Mesh(this.capGeometry(w, h), mat);
+        const baseY = PLATE_Y + 0.14 + h / 2;
+        mesh.position.set(x, baseY, z);
+        mesh.rotation.x = ROW_TILT[r];
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        board.add(mesh);
+
+        const cell = this.atlas.register({ label: item.label, shift: item.shift, cls: item.cls });
+        const legendGeo = new THREE.PlaneGeometry(0.5, 0.5);
+        this.atlas.applyUv(legendGeo, cell);
+        const legend = new THREE.Mesh(legendGeo, this.legendMat);
+        legend.rotation.x = -Math.PI / 2;
+        legend.position.set(units &gt; 1.3 ? -(w / 2 - 0.11) + 0.27 : 0, h / 2 + 0.003, -0.02);
+        mesh.add(legend);
+
+        const under = new THREE.MeshBasicMaterial({
+          map: this.glowTex,
+          color: AMBER,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const underMesh = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.7, 1.6), under);
+        underMesh.rotation.x = -Math.PI / 2;
+        underMesh.position.set(x, PLATE_Y + 0.006, z);
+        board.add(underMesh);
+
+        const halo = new THREE.MeshBasicMaterial({
+          map: this.glowTex,
+          color: AMBER,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          depthTest: false,
+        });
+        const haloMesh = new THREE.Mesh(new THREE.PlaneGeometry(w + 1.1, 1.9), halo);
+        haloMesh.rotation.x = -Math.PI / 2;
+        haloMesh.position.set(x, baseY + h / 2 + 0.05, z);
+        haloMesh.renderOrder = 10;
+        board.add(haloMesh);
+
+        const entry: KeyEntry = { cls: item.cls, mesh, mat, under, halo, baseY, down: false, glow: 0 };
+        this.keys.push(entry);
+        this.byCode.set(item.code, entry);
+      }
+    });
+  }
+}</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Three notes for the implementer:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li><code>tick</code> reschedules only when <code>this.raf</code> is still 0. <code>controls.update()</code> fires <code>change</code> synchronously, and <code>onControlsChange</code> calls <code>wake()</code>; without the guard, each moving frame would start a second animation-frame chain.</li></ul>
+<ul class="spec-list" style="margin-bottom:14px"><li><code>capCache</code> geometries are shared by many keys. <code>dispose()</code> collects geometries into a <code>Set</code> before disposing, so shared ones are disposed once.</li><li>The arrow-function handlers are class fields. They read <code>this.controls</code> only when called, after the constructor has assigned it.</li></ul>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 4:</strong> Verify.</li></ul>
+<pre>rtk pnpm type:check &amp;&amp; rtk pnpm lint</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Expected: clean. Nothing renders the scene yet. If <code>three/addons/...</code> imports fail to resolve in <code>tsc</code>, switch them to <code>three/examples/jsm/...</code> with the same file names.</p>
+</div>
+<div class="section" id="s9"><div class="section-header"><span class="section-num">09</span><span class="section-title">Task 6: Stage integration</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Files:</strong> create <code>src/components/keyboard3d/capabilities.ts</code>, <code>src/components/keyboard3d/Keyboard3D.tsx</code>, <code>src/components/keyboard3d/KeyboardStage.tsx</code>; modify <code>src/components/TypingArena.tsx</code>, <code>src/useApp.tsx</code>.</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Consumes:</strong> <code>KeyboardScene</code>, <code>StageMode</code> (Task 5); <code>registerScene</code>/<code>unregisterScene</code> (Task 3); <code>soundEngine</code> (Task 2); <code>keyboardView</code> from <code>useTypingArena</code> (Task 3).</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Produces:</strong> <code>KeyboardStage</code> props <code>{ view: "compact" | "showcase"; phase: Phase; activeKeys: string[]; wrongKeys: string[] }</code>; a default-exported <code>Keyboard3D</code> with props <code>{ mode: StageMode; onContextLost: () =&gt; void }</code>.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 1:</strong> Create <code>src/components/keyboard3d/capabilities.ts</code>:</li></ul>
+<pre>export function hasWebGL(): boolean {
+  if (typeof window === "undefined" || typeof window.WebGLRenderingContext === "undefined") {
+    return false;
+  }
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+export function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === "function" &amp;&amp;
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">jsdom has no <code>WebGLRenderingContext</code>, so <code>hasWebGL()</code> returns <code>false</code> there without calling <code>getContext</code>, which avoids jsdom's "not implemented" console noise.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 2:</strong> Create <code>src/components/keyboard3d/Keyboard3D.tsx</code>:</li></ul>
+<pre>import { useEffect, useRef } from "react";
+
+import { soundEngine } from "../../audio/soundEngine";
+import useSettingsStore from "../../store/settings/settingsStore";
+import { KeyboardScene, type StageMode } from "./KeyboardScene";
+import { registerScene, unregisterScene } from "./keyboardBus";
+
+interface Keyboard3DProps {
+  mode: StageMode;
+  onContextLost: () =&gt; void;
+}
+
+export default function Keyboard3D({ mode, onContextLost }: Keyboard3DProps) {
+  const containerRef = useRef&lt;HTMLDivElement&gt;(null);
+  const sceneRef = useRef&lt;KeyboardScene | null&gt;(null);
+  const initialMode = useRef(mode);
+  const contextLostRef = useRef(onContextLost);
+  const colorway = useSettingsStore((s) =&gt; s.colorway);
+  const volume = useSettingsStore((s) =&gt; s.volume);
+
+  useEffect(() =&gt; {
+    const el = containerRef.current;
+    if (!el) return;
+    const settings = useSettingsStore.getState();
+    const scene = new KeyboardScene(el, {
+      colorway: settings.colorway,
+      volume: settings.volume,
+      mode: initialMode.current,
+    });
+    scene.onKnobWheel = (delta) =&gt; {
+      const s = useSettingsStore.getState();
+      s.setVolume(s.volume + delta);
+      soundEngine.setVolume(useSettingsStore.getState().volume);
+      soundEngine.preview();
+    };
+    scene.onContextLost = () =&gt; contextLostRef.current();
+    const handleBlur = () =&gt; scene.releaseAll();
+    window.addEventListener("blur", handleBlur);
+    sceneRef.current = scene;
+    registerScene(scene);
+    return () =&gt; {
+      window.removeEventListener("blur", handleBlur);
+      unregisterScene(scene);
+      scene.dispose();
+      sceneRef.current = null;
+    };
+  }, []);
+
+  useEffect(() =&gt; {
+    sceneRef.current?.setMode(mode);
+  }, [mode]);
+
+  useEffect(() =&gt; {
+    sceneRef.current?.setColorway(colorway);
+  }, [colorway]);
+
+  useEffect(() =&gt; {
+    sceneRef.current?.setVolume(volume);
+  }, [volume]);
+
+  return &lt;div ref={containerRef} className="h-full w-full" /&gt;;
+}</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 3:</strong> Create <code>src/components/keyboard3d/KeyboardStage.tsx</code>:</li></ul>
+<pre>import {
+  Component,
+  type ReactNode,
+  Suspense,
+  lazy,
+  useCallback,
+  useState,
+} from "react";
+
+import type { Phase } from "../../hooks/useTypingEngine";
+import { KeyboardHeatmap } from "../KeyboardHeatmap";
+import type { StageMode } from "./KeyboardScene";
+import { hasWebGL, prefersReducedMotion } from "./capabilities";
+
+const Keyboard3D = lazy(() =&gt; import("./Keyboard3D"));
+
+interface BoundaryProps {
+  onError: () =&gt; void;
+  children: ReactNode;
+}
+
+class Boundary extends Component&lt;BoundaryProps, { failed: boolean }&gt; {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+interface KeyboardStageProps {
+  view: "compact" | "showcase";
+  phase: Phase;
+  activeKeys: string[];
+  wrongKeys: string[];
+}
+
+export function KeyboardStage({ view, phase, activeKeys, wrongKeys }: KeyboardStageProps) {
+  const [can3D] = useState(() =&gt; hasWebGL() &amp;&amp; !prefersReducedMotion());
+  const [failed, setFailed] = useState(false);
+  const handleFail = useCallback(() =&gt; setFailed(true), []);
+
+  const fallback = (
+    &lt;KeyboardHeatmap
+      activeKeys={activeKeys}
+      wrongKeys={wrongKeys}
+      label="live typing keyboard"
+      variant="live"
+      classProps={{ className: "opacity-80" }}
+    /&gt;
+  );
+
+  if (!can3D || failed) return fallback;
+
+  const mode: StageMode =
+    view === "showcase" ? (phase === "running" ? "showcase-running" : "showcase-idle") : "compact";
+
+  return (
+    &lt;div
+      data-keyboard3d
+      aria-label="live typing keyboard"
+      className="w-full transition-[height] duration-500"
+      style={{ height: mode === "showcase-idle" ? 420 : 240 }}
+    &gt;
+      &lt;Boundary onError={handleFail}&gt;
+        &lt;Suspense fallback={fallback}&gt;
+          &lt;Keyboard3D mode={mode} onContextLost={handleFail} /&gt;
+        &lt;/Suspense&gt;
+      &lt;/Boundary&gt;
+    &lt;/div&gt;
+  );
+}</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 4:</strong> In <code>src/components/TypingArena.tsx</code>:<ul class="spec-list"><li>Replace <code>import { KeyboardHeatmap } from "./KeyboardHeatmap";</code> with <code>import { KeyboardStage } from "./keyboard3d/KeyboardStage";</code>.</li></ul><ul class="spec-list"><li>Add <code>keyboardView,</code> to the destructuring of <code>useTypingArena(props)</code>.</li></ul><ul class="spec-list"><li>Above <code>/*=== Return ===*/</code>, add:</li></ul></li></ul>
+<pre>  const keyboardVisible =
+    keyboardView !== "off" &amp;&amp;
+    (phase === "running" || (keyboardView === "showcase" &amp;&amp; phase === "idle"));</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">  - Replace the whole <code>data-testid="live-keyboard-wrap"</code> block (the <code>&lt;div className={cn("absolute mt-16 ...</code> through its closing <code>&lt;/div&gt;</code>) with:</p>
+<pre>        &lt;div
+          className={cn(
+            "pointer-events-none absolute mt-16 flex w-full justify-center opacity-0 transition-opacity duration-300",
+            keyboardVisible &amp;&amp; "pointer-events-auto opacity-100",
+            isPaused &amp;&amp; "opacity-10"
+          )}
+          data-testid="live-keyboard-wrap"
+        &gt;
+          {keyboardView !== "off" &amp;&amp; (
+            &lt;KeyboardStage
+              view={keyboardView}
+              phase={phase}
+              activeKeys={activeKeys}
+              wrongKeys={wrongKeys}
+            /&gt;
+          )}
+        &lt;/div&gt;</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 5:</strong> In <code>src/useApp.tsx</code>, replace the mouse-move handler body:</li></ul>
+<pre>    const handleMouseMove = (e: MouseEvent) =&gt; {
+      if (e.target instanceof Element &amp;&amp; e.target.closest("[data-keyboard3d]")) return;
+      if (engine.phase === "running" &amp;&amp; !isPaused) setTyping("isPaused", true);
+    };</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 6:</strong> Format and verify.</li></ul>
+<pre>rtk pnpm prettier:fix &amp;&amp; rtk pnpm type:check &amp;&amp; rtk pnpm lint &amp;&amp; rtk pnpm test &amp;&amp; rtk pnpm build</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Expected:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>All clean, and all 4 <code>TypingArena live keyboard</code> tests pass, because jsdom takes the 2D fallback.</li><li><code>pnpm build</code> shows a separate <code>Keyboard3D-*.js</code> chunk.</li><li><code>grep -l WebGLRenderer dist/assets/*.js</code> lists only that chunk.</li></ul>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 7:</strong> Manual check in <code>rtk pnpm dev</code> (http://localhost:5181):<ul class="spec-list"><li><strong>Compact:</strong> the keyboard is hidden at idle and appears when you start typing. Keys sink and glow amber (red on a mistake). Dragging rotates it without pausing the test, typing continues straight after, and double-click resets the view.</li></ul><ul class="spec-list"><li><strong>Showcase:</strong> at idle, a big auto-rotating keyboard sits below the visible words, and the scroll wheel zooms. The first keypress shrinks it to compact framing.</li></ul><ul class="spec-list"><li><strong>Off:</strong> no keyboard at all.</li></ul><ul class="spec-list"><li><strong>Colourways:</strong> switching in the drawer updates the keyboard live, with no washout on Retro or Arctic.</li></ul><ul class="spec-list"><li><strong>Knob:</strong> scrolling over it changes the volume and the drawer slider follows.</li></ul><ul class="spec-list"><li><strong>Pause:</strong> pausing (mouse moved elsewhere) dims the keyboard to 10%.</li></ul></li></ul>
+</div>
+<div class="section" id="s10"><div class="section-header"><span class="section-num">10</span><span class="section-title">Task 7: Verification pass</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Files:</strong> create <code>.superpowers/verify/screens.mjs</code> (gitignored, not shipped).</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 1:</strong> Create <code>.superpowers/verify/screens.mjs</code>:</li></ul>
+<pre>import { spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const [url, outDir] = process.argv.slice(2);
+const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const port = 9333;
+mkdirSync(outDir, { recursive: true });
+const proc = spawn(
+  chrome,
+  [
+    "--headless=new",
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${outDir}/profile`,
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--window-size=1400,1000",
+    "about:blank",
+  ],
+  { stdio: "ignore" }
+);
+
+let target;
+for (let i = 0; i &lt; 50 &amp;&amp; !target; i++) {
+  await sleep(200);
+  try {
+    const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+    target = list.find((t) =&gt; t.type === "page");
+  } catch {
+    target = undefined;
+  }
+}
+
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) =&gt; ws.addEventListener("open", r, { once: true }));
+let seq = 0;
+const pending = new Map();
+ws.addEventListener("message", (ev) =&gt; {
+  const msg = JSON.parse(ev.data);
+  if (msg.id &amp;&amp; pending.has(msg.id)) {
+    pending.get(msg.id)(msg.result);
+    pending.delete(msg.id);
+  }
+});
+const send = (method, params = {}) =&gt;
+  new Promise((resolve) =&gt; {
+    seq += 1;
+    pending.set(seq, resolve);
+    ws.send(JSON.stringify({ id: seq, method, params }));
+  });
+const keyDown = (code, key) =&gt;
+  send("Input.dispatchKeyEvent", { type: "keyDown", code, key, text: key });
+const keyUp = (code, key) =&gt; send("Input.dispatchKeyEvent", { type: "keyUp", code, key });
+const shot = async (name) =&gt; {
+  const { data } = await send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(`${outDir}/${name}.png`, Buffer.from(data, "base64"));
+};
+const applySettings = async (patch) =&gt; {
+  await send("Runtime.evaluate", {
+    expression: `(() =&gt; { const raw = JSON.parse(localStorage.getItem("rush_settings") || '{"state":{},"version":0}'); Object.assign(raw.state, ${JSON.stringify(patch)}); localStorage.setItem("rush_settings", JSON.stringify(raw)); })()`,
+  });
+  await send("Page.reload");
+  await sleep(4000);
+};
+const typeSome = async () =&gt; {
+  for (const [code, key] of [["KeyT", "t"], ["KeyH", "h"], ["KeyQ", "q"]]) {
+    await keyDown(code, key);
+    await keyUp(code, key);
+  }
+  await keyDown("KeyE", "e");
+  await sleep(150);
+};
+
+await send("Page.enable");
+await send("Runtime.enable");
+await send("Page.navigate", { url });
+await sleep(4000);
+
+for (const colorway of ["carbon", "retro", "arctic"]) {
+  await applySettings({ keyboardView: "showcase", colorway });
+  await shot(`showcase-idle-${colorway}`);
+  await typeSome();
+  await shot(`showcase-running-${colorway}`);
+  await keyUp("KeyE", "e");
+  await applySettings({ keyboardView: "compact", colorway });
+  await typeSome();
+  await shot(`compact-running-${colorway}`);
+  await keyUp("KeyE", "e");
+}
+
+ws.close();
+proc.kill();</pre>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 2:</strong> Run it against the dev server (keep <code>rtk pnpm dev</code> running in another terminal):</li></ul>
+<pre>node .superpowers/verify/screens.mjs http://localhost:5181 .superpowers/verify/out</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Expected: 9 PNGs in <code>.superpowers/verify/out</code>. Open each with the Read tool and check:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>Every colourway renders a solid 3D keyboard, with no white haze on Retro or Arctic.</li><li>In the running shots, the <code>E</code> key is sunk and glowing, and at least one key glows red (the <code>q</code> is likely wrong for the first word).</li><li>Showcase idle shows the words above the large keyboard.</li></ul>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 3:</strong> Full static checks:</li></ul>
+<pre>rtk pnpm prettier:check &amp;&amp; rtk pnpm lint &amp;&amp; rtk pnpm type:check &amp;&amp; rtk pnpm test &amp;&amp; rtk pnpm build</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Expected: all clean. Write down the gzipped size of the <code>Keyboard3D-*.js</code> chunk from the build output and report it to the user.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 4:</strong> Manual checklist in a real browser:<ul class="spec-list"><li>[ ] All 7 sound profiles, volume slider, Header mute, knob wheel.</li></ul><ul class="spec-list"><li>[ ] Retro beep: combo pitch-up identical to before.</li></ul><ul class="spec-list"><li>[ ] Holding a key: one press sound, no repeats; release sound on key up.</li></ul><ul class="spec-list"><li>[ ] Rotating during a running test never drops typed characters or pauses the test.</li></ul><ul class="spec-list"><li>[ ] Page scroll works over the compact keyboard during a test.</li></ul><ul class="spec-list"><li>[ ] macOS System Settings → Accessibility → Display → Reduce motion: the 2D keyboard is used.</li></ul><ul class="spec-list"><li>[ ] Chrome with <code>--disable-webgl</code> (or <code>chrome://flags</code> WebGL off): the 2D keyboard is used, with no errors in the console.</li></ul><ul class="spec-list"><li>[ ] Switching tabs stops rendering (Performance panel shows no frames while hidden).</li></ul></li></ul>
+</div>
+<div class="section" id="s11"><div class="section-header"><span class="section-num">11</span><span class="section-title">Task 8: Recorded samples (per profile, repeatable)</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px">Run this once per profile, after the user has downloaded candidate recordings. Until a profile passes Step 5, it keeps its synth recipe and nothing else changes.</p>
+<p style="color:var(--text-muted);margin-bottom:14px"><strong>Files:</strong> create <code>scripts/prepare-sound.sh</code> and <code>public/sounds/LICENSES.md</code> (first run only); add <code>public/sounds/&lt;profile&gt;/*.wav</code>; modify <code>src/audio/profiles.ts</code>.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 1:</strong> Install ffmpeg (first run only, with the user's OK): <code>brew install ffmpeg</code>.</li></ul>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 2:</strong> Create <code>scripts/prepare-sound.sh</code> (first run only) and <code>chmod +x</code> it:</li></ul>
+<pre>#!/usr/bin/env bash
+set -euo pipefail
+input="$1"
+start="$2"
+output="$3"
+length="${4:-0.15}"
+fade_start=$(awk "BEGIN { print $length - 0.02 }")
+tmp="$(mktemp -t rushsound).wav"
+ffmpeg -hide_banner -loglevel error -y -ss "$start" -t "$length" -i "$input" -ac 1 -ar 44100 \
+  -af "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.002,afade=t=out:st=${fade_start}:d=0.02" \
+  -c:a pcm_s16le "$tmp"
+peak=$(ffmpeg -hide_banner -i "$tmp" -af volumedetect -f null - 2&gt;&amp;1 | awk '/max_volume/ { print $5 }')
+gain=$(awk "BEGIN { print -3 - ($peak) }")
+ffmpeg -hide_banner -loglevel error -y -i "$tmp" -af "volume=${gain}dB" -c:a pcm_s16le "$output"
+rm -f "$tmp"</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Usage: <code>scripts/prepare-sound.sh &lt;input&gt; &lt;start_seconds&gt; &lt;output.wav&gt; [length_seconds]</code>. Use length <code>1.0</code> for <code>bell.wav</code>.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 3:</strong> Find keystroke onsets in a recording:</li></ul>
+<pre>ffmpeg -hide_banner -i &lt;recording&gt; -af silencedetect=noise=-40dB:d=0.05 -f null - 2&gt;&amp;1 | grep silence_end</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Each <code>silence_end</code> value is a keystroke onset. Pick clean ones, and listen to confirm press vs release. Then produce, under <code>public/sounds/&lt;profile&gt;/</code>:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li><code>press-1.wav</code> … <code>press-4.wav</code></li><li><code>release-1.wav</code>, <code>release-2.wav</code></li><li><code>space-press.wav</code>, <code>space-release.wav</code></li><li><code>enter-press.wav</code></li><li>for typewriter only, <code>bell.wav</code></li></ul>
+<p style="color:var(--text-muted);margin-bottom:14px">If a recording has no separate space or enter strike, use a deeper press for those files.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 4:</strong> Create <code>public/sounds/LICENSES.md</code> on the first run:</li></ul>
+<pre># Sound licences
+
+Every file below is CC0 1.0 and was checked on the file's own page, not a search snippet or third-party list.
+
+| Profile | File | Source URL | Author | Licence | Verified |
+|---|---|---|---|---|---|</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Add one row per produced file, e.g. <code>| thock | press-1.wav | https://freesound.org/s/&lt;id&gt;/ | &lt;author&gt; | CC0 1.0 | 2026-12-01 |</code>.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 5:</strong> Acceptance gate. All files from Step 3 must exist for the profile, and every one of them must have a filled <code>LICENSES.md</code> row. Only then edit that profile's entry in <code>src/audio/profiles.ts</code>, adding <code>samples</code>:</li></ul>
+<pre>  thock: {
+    id: "thock",
+    name: "Thock",
+    description: "deep, lubed linear switches",
+    recipe: SYNTH.thock,
+    samples: sampleSet("thock"),
+  },</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">For typewriter use <code>samples: sampleSet("typewriter", true)</code>.</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>[ ] <strong>Step 6:</strong> Verify.</li></ul>
+<pre>rtk pnpm type:check &amp;&amp; rtk pnpm build &amp;&amp; ls -la public/sounds/&lt;profile&gt;</pre>
+<p style="color:var(--text-muted);margin-bottom:14px">Expected:</p>
+<ul class="spec-list" style="margin-bottom:14px"><li>The profile folder holds 9 files (10 for typewriter), each under 15 KB.</li><li>In <code>pnpm dev</code>, picking the profile plays the recordings; the Network tab shows the WAVs loading only after the profile is selected.</li><li>Renaming one file temporarily makes the profile fall back to its synth with no console errors. Rename it back afterwards.</li></ul>
+</div>
+<div class="section" id="s12"><div class="section-header"><span class="section-num">12</span><span class="section-title">Spec coverage</span></div>
+<table><thead><tr><th>Spec section</th><th>Task</th></tr></thead><tbody><tr><td>01 Overview goals 1–5</td><td>3, 4, 5, 6 (keyboard, view, colourways); 2, 3, 4 (sounds, volume)</td></tr><tr><td>02 Decisions</td><td>5 (WebGL, no bloom, per-colourway exposure), 6 (lazy, fallback), 2 (WAV, synth fallback)</td></tr><tr><td>03 Settings</td><td>1 (state), 4 (drawer UI, preview), 6 (knob → setVolume)</td></tr><tr><td>04 Sound behaviour</td><td>2 (retro/error/complete/off rules), 3 (press/release, <code>e.repeat</code>, combo-tier rate)</td></tr><tr><td>05 Sound engine and recordings</td><td>2 (engine, profiles, synth), 8 (layout, sourcing, LICENSES, acceptance gate)</td></tr><tr><td>06 3D keyboard architecture</td><td>5 (layout, colourways, atlas, scene), 3 (keyboardBus)</td></tr><tr><td>07 App integration</td><td>3 (key down/up flow), 6 (visibility table, wrap, KeyboardStage)</td></tr><tr><td>08 Performance and focus</td><td>5 (render on demand, pixel ratio, shadow size, hidden tab), 6 (lazy chunk, mouse-move exemption, pointer-events), existing arena click refocus</td></tr><tr><td>09 Fallbacks</td><td>6 (WebGL, reduced motion, chunk failure, context loss), 2 (samples, AudioContext)</td></tr><tr><td>10 Verification</td><td>7</td></tr><tr><td>11 Out of scope and risks</td><td>no task by design</td></tr></tbody></table>
+</div>
+<div class="section" id="s13"><div class="section-header"><span class="section-num">13</span><span class="section-title">Post-implementation changes</span></div>
+<p style="color:var(--text-muted);margin-bottom:14px">These changes came out of the task reviews, the verification run and the final whole-branch review. The code below is the shipped code.</p>
+<h3>Task 5 review: render loop and disposal</h3>
+<ul class="spec-list" style="margin-bottom:14px"><li><code>tick</code> reschedules only when nothing else did: <code>if (busy &amp;&amp; !document.hidden &amp;&amp; !this.raf) this.raf = requestAnimationFrame(this.tick);</code>. <code>controls.update()</code> fires <code>change</code> synchronously, <code>onControlsChange</code> calls <code>wake()</code>, and without this guard every moving frame started a second chain.</li><li><code>dispose()</code> also calls <code>this.sun.shadow.dispose()</code> and <code>this.renderer.forceContextLoss()</code> before <code>this.renderer.dispose()</code>.</li><li><code>RoomEnvironment</code> is disposed right after PMREM baking.</li><li><code>LegendAtlas</code> takes an <code>onRedraw</code> callback (the scene passes <code>() =&gt; this.wake()</code>), so the legends redraw after web fonts load even on an idle scene. The redraw is skipped once disposed.</li></ul>
+<h3>Verification run: resize flicker and showcase height</h3>
+<ul class="spec-list" style="margin-bottom:14px"><li><code>resize()</code> ends with <code>this.renderer.render(this.scene, this.camera);</code> before <code>this.wake();</code>. <code>setSize</code> clears the canvas, and the ResizeObserver callback runs before paint, so waiting for the next frame painted a blank canvas during the stage's 500 ms height transition.</li><li>Showcase idle measures the available space instead of a fixed 420 px (see <code>KeyboardStage.tsx</code> below).</li></ul>
+<h3>Final review fixes</h3>
+<ul class="spec-list" style="margin-bottom:14px"><li><strong>WebGL probe:</strong> cached per session, and the probe context is released.</li><li><strong>Session-level 2D fallback:</strong> a module-level <code>sessionFailed</code> flag survives the typing ↔ results remount.</li><li><strong>Stuck keys:</strong> the bus gained <code>releaseAllKeys()</code>. <code>useTypingArena</code>'s key-up handler calls it on <code>e.key === "Meta"</code> (macOS sends no keyup for keys pressed while Cmd is held), and the hidden input's <code>onBlur</code> calls it first.</li><li><strong>Persisted settings validation:</strong> an unknown stored enum or a non-finite volume falls back to the default.</li><li><strong>Glow planes:</strong> each key keeps <code>underMesh</code> and <code>haloMesh</code> on its entry; they start <code>visible = false</code>, and <code>tick</code> sets <code>visible = k.glow &gt; 0</code>.</li><li><strong>Audio resume:</strong> <code>this.audio.ctx.resume().catch(() =&gt; undefined);</code></li><li><strong>Lint:</strong> <code>.superpowers</code> is in <code>globalIgnores</code> in <code>eslint.config.js</code>.</li><li><strong>Copy:</strong> the Retro beep description is now "Rush's original synth click".</li><li><strong>Verification script:</strong> <code>.superpowers/verify/screens.mjs</code> puts its Chrome profile in <code>os.tmpdir()</code> (the profile inside the repo broke <code>eslint .</code>).</li></ul>
+<p style="color:var(--text-muted);margin-bottom:14px"><code>src/components/keyboard3d/capabilities.ts</code>:</p>
+<pre>let webglSupport: boolean | null = null;
+
+export function hasWebGL(): boolean {
+  if (
+    typeof window === "undefined" ||
+    typeof window.WebGLRenderingContext === "undefined"
+  ) {
+    return false;
+  }
+  if (webglSupport !== null) return webglSupport;
+  try {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    webglSupport = Boolean(context);
+    context?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch {
+    webglSupport = false;
+  }
+  return webglSupport;
+}
+
+export function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === "function" &amp;&amp;
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}</pre>
+<p style="color:var(--text-muted);margin-bottom:14px"><code>src/components/keyboard3d/keyboardBus.ts</code>:</p>
+<pre>export type BusTone = "ok" | "bad";
+
+interface PressTarget {
+  press: (code: string, tone: BusTone) =&gt; void;
+  release: (code: string) =&gt; void;
+  releaseAll: () =&gt; void;
+}
+
+let active: PressTarget | null = null;
+
+export function registerScene(scene: PressTarget) {
+  active = scene;
+}
+
+export function unregisterScene(scene: PressTarget) {
+  if (active === scene) active = null;
+}
+
+export function pressKey(code: string, tone: BusTone) {
+  active?.press(code, tone);
+}
+
+export function releaseKey(code: string) {
+  active?.release(code);
+}
+
+export function releaseAllKeys() {
+  active?.releaseAll();
+}</pre>
+<p style="color:var(--text-muted);margin-bottom:14px"><code>src/components/keyboard3d/KeyboardStage.tsx</code>:</p>
+<pre>import {
+  Component,
+  type ReactNode,
+  Suspense,
+  lazy,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+import type { Phase } from "../../hooks/useTypingEngine";
+import { KeyboardHeatmap } from "../KeyboardHeatmap";
+import type { StageMode } from "./KeyboardScene";
+import { hasWebGL, prefersReducedMotion } from "./capabilities";
+
+const Keyboard3D = lazy(() =&gt; import("./Keyboard3D"));
+
+const FOOTER_CLEARANCE = 64;
+
+let sessionFailed = false;
+
+interface BoundaryProps {
+  onError: () =&gt; void;
+  children: ReactNode;
+}
+
+class Boundary extends Component&lt;BoundaryProps, { failed: boolean }&gt; {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+interface KeyboardStageProps {
+  view: "compact" | "showcase";
+  phase: Phase;
+  activeKeys: string[];
+  wrongKeys: string[];
+}
+
+export function KeyboardStage({
+  view,
+  phase,
+  activeKeys,
+  wrongKeys,
+}: KeyboardStageProps) {
+  const [can3D] = useState(() =&gt; hasWebGL() &amp;&amp; !prefersReducedMotion());
+  const [failed, setFailed] = useState(() =&gt; sessionFailed);
+  const handleFail = useCallback(() =&gt; {
+    sessionFailed = true;
+    setFailed(true);
+  }, []);
+  const stageRef = useRef&lt;HTMLDivElement&gt;(null);
+  const [idleHeight, setIdleHeight] = useState(420);
+
+  const mode: StageMode =
+    view === "showcase"
+      ? phase === "running"
+        ? "showcase-running"
+        : "showcase-idle"
+      : "compact";
+
+  useLayoutEffect(() =&gt; {
+    const measure = () =&gt; {
+      const el = stageRef.current;
+      if (!el) return;
+      const available =
+        window.innerHeight - el.getBoundingClientRect().top - FOOTER_CLEARANCE;
+      setIdleHeight(Math.round(Math.max(240, Math.min(420, available))));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const arena = stageRef.current?.parentElement?.parentElement;
+    let observer: ResizeObserver | null = null;
+    if (arena &amp;&amp; typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(measure);
+      observer.observe(arena);
+    }
+    return () =&gt; {
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
+  }, [mode]);
+
+  const fallback = (
+    &lt;KeyboardHeatmap
+      activeKeys={activeKeys}
+      wrongKeys={wrongKeys}
+      label="live typing keyboard"
+      variant="live"
+      classProps={{ className: "opacity-80" }}
+    /&gt;
+  );
+
+  if (!can3D || failed) return fallback;
+
+  return (
+    &lt;div
+      ref={stageRef}
+      data-keyboard3d
+      aria-label="live typing keyboard"
+      className="w-full transition-[height] duration-500"
+      style={{ height: mode === "showcase-idle" ? idleHeight : 240 }}
+    &gt;
+      &lt;Boundary onError={handleFail}&gt;
+        &lt;Suspense fallback={fallback}&gt;
+          &lt;Keyboard3D mode={mode} onContextLost={handleFail} /&gt;
+        &lt;/Suspense&gt;
+      &lt;/Boundary&gt;
+    &lt;/div&gt;
+  );
+}</pre>
+<p style="color:var(--text-muted);margin-bottom:14px"><code>src/store/settings/settingsStore.ts</code>, module constants and the <code>merge</code> option added to the <code>persist</code> config:</p>
+<pre>const KEYBOARD_VIEWS: readonly KeyboardView[] = ["compact", "showcase", "off"];
+const COLORWAYS: readonly ColorwayId[] = ["carbon", "retro", "arctic"];
+const COLORWAYS: readonly ColorwayId[] = ["carbon", "retro", "arctic"];
+const SOUND_PROFILES: readonly SoundProfileId[] = [
+const SOUND_PROFILES: readonly SoundProfileId[] = [
+const SOUND_PROFILES: readonly SoundProfileId[] = [
+  "thock",
+  "thock",
+  "thock",
+  "creamy",
+  "creamy",
+  "creamy",
+  "clacky",
+  "clacky",
+  "clacky",
+  "clicky",
+  "clicky",
+  "clicky",
+  "typewriter",
+  "typewriter",
+  "typewriter",
+  "retro",
+  "retro",
+  "retro",
+  "off",
+  "off",
+  "off",
+];
+];
+];</pre>
+<pre>        merge: (persisted, current) =&gt; {
+          const merged: ISettingsStore = {
+            ...current,
+            ...(typeof persisted === "object" &amp;&amp; persisted !== null
+              ? (persisted as Partial&lt;ISettingsStore&gt;)
+              : {}),
+          };
+          const raw: Record&lt;string, unknown&gt; =
+            typeof persisted === "object" &amp;&amp; persisted !== null
+              ? (persisted as Record&lt;string, unknown&gt;)
+              : {};
+          const pick = &lt;T extends string&gt;(
+            value: unknown,
+            allowed: readonly T[],
+            fallback: T
+          ): T =&gt; allowed.find((option) =&gt; option === value) ?? fallback;
+          const volume = raw.volume;
+          return {
+            ...merged,
+            keyboardView: pick(
+              raw.keyboardView,
+              KEYBOARD_VIEWS,
+              current.keyboardView
+            ),
+            colorway: pick(raw.colorway, COLORWAYS, current.colorway),
+            soundProfile: pick(
+              raw.soundProfile,
+              SOUND_PROFILES,
+              current.soundProfile
+            ),
+            volume:
+              typeof volume === "number" &amp;&amp; Number.isFinite(volume)
+                ? Math.max(0, Math.min(100, Math.round(volume)))
+                : current.volume,
+          };
+        },</pre>
+<h3>User feedback: Showcase start page, locked keyboard while typing</h3>
+<ul class="spec-list" style="margin-bottom:14px"><li>Showcase is the default <code>keyboardView</code>, so the start page shows the large 3D keyboard. <code>settingsStore</code> persists with <code>version: 1</code>, and a one-time <code>migrate</code> from version 0 turns a saved <code>"compact"</code> into <code>"showcase"</code>.</li><li>Rotation, zoom and double-click reset work only in Showcase idle. <code>frameCamera</code> sets <code>this.controls.enabled = idle</code> next to <code>autoRotate</code> and <code>enableZoom</code>.</li><li><code>TypingArena</code> gives the keyboard wrap <code>pointer-events-auto</code> only when <code>keyboardView === "showcase" &amp;&amp; phase === "idle"</code>. While typing, the keyboard sits fixed under the words and ignores the mouse.</li><li>The <code>[data-keyboard3d]</code> exemption in the <code>useApp</code> mouse-move pause is removed: the keyboard is never interactive while a test runs, so mouse movement over it pauses the test like anywhere else.</li><li><code>TypingArena.test.tsx</code> sets the view to Compact in the "fades the keyboard out outside the running phase" test, because that behaviour now belongs to Compact only.</li></ul>
+<h3>User feedback: start screen and auto-fit camera</h3>
+<ul class="spec-list" style="margin-bottom:14px"><li>Typing store: new <code>intro: boolean</code> (initially <code>true</code>). <code>useTypingArena</code> derives <code>showIntro = intro &amp;&amp; keyboardView === "showcase" &amp;&amp; phase === "idle"</code>, clears <code>intro</code> when the view is not Showcase, and returns <code>showIntro</code> and <code>dismissIntro</code>.</li><li><code>handleKeyDownWrapper</code>: while <code>showIntro</code>, keys only call <code>soundEngine.key("press", code, 0)</code> and <code>pressKey(code, "ok")</code>; Enter, Tab and Space have their default prevented; Enter calls <code>dismissIntro()</code>. Nothing reaches the typing engine.</li><li><code>useHeader</code>: <code>hideChrome</code> also includes the start screen (<code>intro &amp;&amp; keyboardView === "showcase" &amp;&amp; phase === "idle"</code>), so the header is hidden there.</li><li><code>RushMark</code> takes optional <code>size</code> and <code>className</code> props (default 18).</li><li><code>TypingArena</code>: on the start screen the keyboard wrap is <code>fixed inset-x-0 top-10 bottom-14</code> (<code>sm:top-14</code>) with the title (<code>RushMark size="1em"</code> + RUSH, <code>text-signal font-mono font-bold tracking-tight text-5xl sm:text-7xl</code>), a <code>flex-1</code> stage box (<code>pointer-events-auto</code>) and the start button and hint. The words block gets <code>invisible</code> and <code>aria-hidden</code>, and the shortcut hints are hidden. The children keep stable positions, so the scene is not rebuilt when the start screen closes.</li><li><code>KeyboardStage</code>: props are now <code>view</code>, <code>intro</code>, <code>activeKeys</code>, <code>wrongKeys</code> (no <code>phase</code>). Mode is <code>showcase-idle</code> when <code>intro</code>, <code>showcase-running</code> for Showcase otherwise, and <code>compact</code> for Compact. The measured height (<code>FOOTER_CLEARANCE</code>, <code>useLayoutEffect</code>, <code>ResizeObserver</code>) is gone: the stage is <code>h-full</code> on the start screen and <code>h-60</code> elsewhere.</li><li><code>KeyboardScene</code>: <code>fitCorners</code>/<code>fitCenter</code> come from <code>Box3.setFromObject(board)</code>. <code>fitAt(polar, az, tanV, tanH)</code> returns the distance that fits all corners from one direction; <code>fitRadius(polar, az)</code> returns <code>max(fitAt(current), FIT_FLOOR × max over FIT_STEPS azimuths) × FIT_MARGIN</code> with <code>FIT_STEPS = 36</code>, <code>FIT_FLOOR = 0.8</code>, <code>FIT_MARGIN = 1.08</code>. <code>fitToView(dt)</code> eases the camera distance to <code>fitRadius × zoom</code> in <code>showcase-idle</code> once <code>camAnim</code> is done. <code>frameCamera</code> animates both the camera and <code>controls.target</code> (toward <code>fitCenter</code> on the start screen, <code>LOOK_AT</code> elsewhere) and snaps both when the animation ends. The wheel zooms (<code>ZOOM_MIN = 0.8</code>, <code>ZOOM_MAX = 1.8</code>) on the start screen when the pointer is not over the knob. OrbitControls zoom is off, and its distance limits are widened to 5–200 so they never fight the fit. <code>resize()</code> on the start screen refits without reframing.</li></ul>
+<h3>Still open (decided to leave, from the review triage)</h3>
+<ul class="spec-list" style="margin-bottom:14px"><li>Retro beep, error and completion cues go through the master gain, so at the default volume of 60 they play about 6 dB quieter than before. This needs the user's decision.</li><li>No limiter: very fast typing at high volume can clip.</li><li>The scene is rebuilt on every typing ↔ results cycle. Measure it on the target hardware before hoisting the stage.</li><li>First-keystroke resize work during the showcase height transition; shadow map <code>autoUpdate</code> while only the camera moves.</li><li>On touch devices, OrbitControls sets <code>touch-action: none</code>, so on the start page the page can't be scrolled over the canvas.</li><li>The human checklist in Task 7 Step 4 is still pending.</li></ul>
+</div>
+
+  </main>
+</div>
+
+<script>
+  function setScheme(s) {
+    document.documentElement.setAttribute('data-scheme', s);
+    document.querySelectorAll('.theme-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.s === s);
+    });
+    localStorage.setItem('doc-scheme', s);
+  }
+  // Restore saved theme preference
+  const saved = localStorage.getItem('doc-scheme');
+  const preferred = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-scheme', preferred);
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.theme-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.s === preferred);
+    });
+  });
+
+  // Desktop sidebar collapse
+  function toggleSidebar() {
+    const collapsed = document.body.classList.toggle('sidebar-collapsed');
+    document.getElementById('sidebarCollapseBtn').textContent = collapsed ? '›' : '‹';
+    localStorage.setItem('sidebar-collapsed', collapsed);
+  }
+  if (localStorage.getItem('sidebar-collapsed') === 'true') {
+    document.body.classList.add('sidebar-collapsed');
+    document.getElementById('sidebarCollapseBtn').textContent = '›';
+  }
+
+  // Mobile drawer
+  function toggleMobileNav() {
+    document.querySelector('.sidebar').classList.toggle('open');
+    document.getElementById('backdrop').classList.toggle('open');
+  }
+  function closeMobileNav() {
+    document.querySelector('.sidebar').classList.remove('open');
+    document.getElementById('backdrop').classList.remove('open');
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMobileNav(); });
+</script>
+</body>
+</html>

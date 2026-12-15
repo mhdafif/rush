@@ -1,5 +1,6 @@
 import type { TestResult } from "../hooks/useTypingEngine";
 import type { BestScore, HistoryEntry } from "../store/settings/ISettingsStore";
+import { ACHIEVEMENTS } from "../utils/achievements";
 import { KeyboardHeatmap } from "./KeyboardHeatmap";
 import { WpmLineChart } from "./WpmLineChart";
 import { useResultsScreen } from "./useResultsScreen";
@@ -47,8 +48,13 @@ interface ResultsScreenProps {
 export function ResultsScreen(_props: ResultsScreenProps = {}) {
   /*=== Store ===*/
 
-  const { testResult, history, best, onRetry, onNew } = useResultsScreen();
+  const { testResult, history, best, lastUnlocked, onRetry, onNew } =
+    useResultsScreen();
   const result = _props.result ?? testResult;
+  // Injected result props (tests) don't own the store's lastUnlocked
+  const unlockedDefs = (_props.result ? [] : lastUnlocked)
+    .map((id) => ACHIEVEMENTS.find((a) => a.id === id))
+    .filter((a) => a !== undefined);
   const _history = _props.history ?? history;
   const _best = _props.best !== undefined ? _props.best : best;
   const _onRetry = _props.onRetry ?? onRetry ?? (() => {});
@@ -77,6 +83,23 @@ export function ResultsScreen(_props: ResultsScreenProps = {}) {
       {terminated && (
         <div className="border-danger/40 bg-danger/10 text-danger mb-6 rounded-lg border px-4 py-3 font-mono text-sm tracking-widest uppercase">
           ☠ terminated — sudden death
+        </div>
+      )}
+
+      {/* Achievement unlocks */}
+      {unlockedDefs.length > 0 && (
+        <div className="border-signal/40 bg-signal/10 mb-6 space-y-1.5 rounded-lg border px-4 py-3">
+          {unlockedDefs.map((a) => (
+            <div key={a.id} className="flex items-baseline gap-3 font-mono">
+              <span className="text-signal text-xs tracking-widest uppercase">
+                unlocked
+              </span>
+              <span className="text-glow text-signal text-sm font-bold">
+                {a.name}
+              </span>
+              <span className="text-text-muted text-xs">{a.description}</span>
+            </div>
+          ))}
         </div>
       )}
 

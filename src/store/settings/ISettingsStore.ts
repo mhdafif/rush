@@ -1,9 +1,24 @@
 import type { TestResult } from "../../hooks/useTypingEngine";
+import type { LifetimeStats } from "../../utils/achievements";
 import type { Language } from "../../utils/generateWords";
 
 export type VisualMode = "time" | "words" | "punct" | "nums" | "quotes";
 
 export type CaretStyle = "line" | "underline";
+
+export type KeyboardView = "showcase" | "off";
+export type KeyboardModelId = "classic" | "slim";
+
+export type ColorwayId = "carbon" | "retro" | "arctic";
+
+export type SoundProfileId =
+  | "thock"
+  | "creamy"
+  | "clacky"
+  | "clicky"
+  | "typewriter"
+  | "retro"
+  | "off";
 
 export interface HistoryEntry {
   id: number;
@@ -31,8 +46,15 @@ export interface ISettingsState {
   caretStyle: CaretStyle;
   suddenDeath: boolean;
   muted: boolean;
+  keyboardView: KeyboardView;
+  keyboardModel: KeyboardModelId;
+  colorway: ColorwayId;
+  soundProfile: SoundProfileId;
+  volume: number;
   history: HistoryEntry[];
   best: BestScore | null;
+  lifetime: LifetimeStats;
+  unlocked: Record<string, number>;
 }
 
 export interface ISettingsStore extends ISettingsState {
@@ -42,5 +64,10 @@ export interface ISettingsStore extends ISettingsState {
   setCaretStyle: (s: CaretStyle) => void;
   toggleSuddenDeath: () => void;
   toggleMute: () => void;
-  saveResult: (result: TestResult, lang: Language) => void;
+  setKeyboardView: (v: KeyboardView) => void;
+  setKeyboardModel: (m: KeyboardModelId) => void;
+  setColorway: (c: ColorwayId) => void;
+  setSoundProfile: (p: SoundProfileId) => void;
+  setVolume: (v: number) => void;
+  saveResult: (result: TestResult, lang: Language) => string[];
 }

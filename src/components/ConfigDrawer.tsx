@@ -1,7 +1,13 @@
 import { useCallback, useState } from "react";
 
+import { PROFILES, PROFILE_ORDER } from "../audio/profiles";
+import { soundEngine } from "../audio/soundEngine";
 import { cn } from "../lib/utils";
-import type { CaretStyle, VisualMode } from "../store/settings/ISettingsStore";
+import type {
+  CaretStyle,
+  SoundProfileId,
+  VisualMode,
+} from "../store/settings/ISettingsStore";
 import useSettingsStore from "../store/settings/settingsStore";
 import useTypingStore from "../store/typing/typingStore";
 import type { Language } from "../utils/generateWords";
@@ -51,6 +57,10 @@ export function ConfigDrawer({ isOpen, onClose }: ConfigDrawerProps) {
   const setLang = useSettingsStore((s) => s.setLang);
   const setCaretStyle = useSettingsStore((s) => s.setCaretStyle);
   const toggleSuddenDeath = useSettingsStore((s) => s.toggleSuddenDeath);
+  const soundProfile = useSettingsStore((s) => s.soundProfile);
+  const volume = useSettingsStore((s) => s.volume);
+  const setSoundProfile = useSettingsStore((s) => s.setSoundProfile);
+  const setVolume = useSettingsStore((s) => s.setVolume);
 
   const phase = useTypingStore((s) => s.phase);
   const onVisualModeChange = useTypingStore((s) => s._onVisualModeChange);
@@ -103,6 +113,23 @@ export function ConfigDrawer({ isOpen, onClose }: ConfigDrawerProps) {
     [setCaretStyle]
   );
 
+  const handleSoundProfileChange = useCallback(
+    (id: SoundProfileId) => {
+      setSoundProfile(id);
+      soundEngine.setProfile(id);
+      soundEngine.preview();
+    },
+    [setSoundProfile]
+  );
+
+  const handleVolumeChange = useCallback(
+    (v: number) => {
+      setVolume(v);
+      soundEngine.setVolume(v);
+    },
+    [setVolume]
+  );
+
   /*======================== Return ======================== */
 
   return (
@@ -115,10 +142,10 @@ export function ConfigDrawer({ isOpen, onClose }: ConfigDrawerProps) {
         direction="top"
       >
         <DrawerContent
-          className="flex items-center rounded-none border-none bg-transparent outline-none"
+          className="mx-auto flex w-full max-w-2xl items-center rounded-none border-none bg-transparent outline-none"
           aria-label="Config drawer"
         >
-          <div className="border-line bg-panel mx-auto w-full max-w-2xl rounded-b-2xl border-x border-b px-6 pt-4 pb-6 font-mono">
+          <div className="border-line bg-panel w-full rounded-b-2xl border-x border-b px-6 pt-4 pb-6 font-mono">
             {/* Mode tabs */}
             <div className="mb-5">
               <div className="text-text-muted mb-2 text-[10px] tracking-widest uppercase">
@@ -226,6 +253,50 @@ export function ConfigDrawer({ isOpen, onClose }: ConfigDrawerProps) {
                     {s}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div className="mb-5">
+              <div className="text-text-muted mb-2 text-[10px] tracking-widest uppercase">
+                Sound
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {PROFILE_ORDER.map((id) => (
+                  <button
+                    key={id}
+                    onClick={() => handleSoundProfileChange(id)}
+                    title={PROFILES[id].description}
+                    className={cn(
+                      "cursor-pointer rounded-lg border px-4 py-1.5 text-xs transition-colors",
+                      soundProfile === id
+                        ? "border-signal bg-signal-soft text-signal"
+                        : "border-line text-text-muted hover:text-text-primary"
+                    )}
+                  >
+                    {PROFILES[id].name.toLowerCase()}
+                  </button>
+                ))}
+              </div>
+              <div className="text-text-muted mt-2 text-[11px]">
+                {PROFILES[soundProfile].description}
+              </div>
+              <div className="mt-3 flex items-center gap-3">
+                <span className="text-text-muted text-[10px] tracking-widest uppercase">
+                  Volume
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={volume}
+                  onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                  onPointerUp={() => soundEngine.preview()}
+                  aria-label="Volume"
+                  className="accent-signal w-40 cursor-pointer"
+                />
+                <span className="text-signal w-8 text-right text-xs tabular-nums">
+                  {volume}
+                </span>
               </div>
             </div>
 

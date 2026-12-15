@@ -1,9 +1,12 @@
 import type { Phase, WordState } from "../hooks/useTypingEngine";
 import { cn } from "../utils/utils";
-import { KeyboardHeatmap } from "./KeyboardHeatmap";
+import { KeyboardOptions } from "./KeyboardOptions";
 import { PauseOverlay } from "./PauseOverlay";
 import { LiveStats } from "./TestHUD";
 import { WordDisplay } from "./WordDisplay";
+import { RushMark } from "./icons";
+import { KeyboardStage } from "./keyboard3d/KeyboardStage";
+import { releaseAllKeys } from "./keyboard3d/keyboardBus";
 import { useTypingArena } from "./useTypingArena";
 
 function IconShuffle() {
@@ -55,7 +58,10 @@ interface IconBtnProps {
 function IconBtn({ onClick, icon, label }: IconBtnProps) {
   return (
     <button
-      onClick={onClick}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
       title={label}
       className="text-text-muted hover:bg-panel-raised hover:text-text-primary flex h-8 w-8 cursor-pointer items-center justify-center rounded transition-colors"
     >
@@ -80,7 +86,7 @@ function ShortcutHints({
   visible,
 }: ShortcutHintsProps) {
   const base =
-    "transition-opacity duration-300 absolute -translate-x-1/2 left-1/2";
+    "transition-opacity duration-300 absolute z-20 -translate-x-1/2 left-1/2";
   const opacity = visible ? "opacity-100" : "opacity-0";
 
   if (phase === "idle") {
@@ -127,6 +133,7 @@ interface TypingArenaProps {
   currentInput: string;
   currentIndex: number;
   lockedInputs: Record<number, string>;
+  combo: number;
   handleKeyDown: (e: React.KeyboardEvent) => void;
   phase: Phase;
 }
@@ -150,10 +157,24 @@ export function TypingArena(props: TypingArenaProps) {
     handleResume,
     handleArenaClick,
     handleKeyDownWrapper,
+    handleKeyUpWrapper,
+    keyboardView,
+    showIntro,
+    dismissIntro,
   } = useTypingArena(props);
 
-  const { words, wordStates, currentInput, currentIndex, lockedInputs, phase } =
-    props;
+  const {
+    words,
+    wordStates,
+    currentInput,
+    currentIndex,
+    lockedInputs,
+    combo,
+    phase,
+  } = props;
+
+  const keyboardVisible =
+    keyboardView !== "off" && (phase === "running" || phase === "idle");
 
   /*=== Return ===*/
 
@@ -167,13 +188,16 @@ export function TypingArena(props: TypingArenaProps) {
           mode={caretStyle}
           isPaused={isPaused}
           visible={phase === "running"}
+          combo={combo}
         />
         <input
           ref={inputRef}
           className="pointer-events-none absolute h-0 w-0 opacity-0"
           onKeyDown={handleKeyDownWrapper}
+          onKeyUp={handleKeyUpWrapper}
           onChange={() => {}}
           onBlur={() => {
+            releaseAllKeys();
             if (!isPaused && !document.querySelector("[data-modal]"))
               inputRef.current?.focus();
           }}
@@ -181,7 +205,11 @@ export function TypingArena(props: TypingArenaProps) {
           aria-label="typing input"
         />
         <div
-          className="transition-[filter] duration-300"
+          className={cn(
+            "transition-[filter] duration-300",
+            showIntro && "invisible"
+          )}
+          aria-hidden={showIntro || undefined}
           style={{ filter: isPaused ? "blur(5px)" : "none" }}
         >
           <WordDisplay
@@ -202,27 +230,72 @@ export function TypingArena(props: TypingArenaProps) {
         <ShortcutHints
           phase={phase}
           isPaused={isPaused}
-          onRestart={onTabReset ?? (() => {})}
-          onReshuffle={onNew ?? (() => {})}
-          visible={mounted}
+          onRestart={() => {
+            onTabReset?.();
+            inputRef.current?.focus();
+          }}
+          onReshuffle={() => {
+            onNew?.();
+            inputRef.current?.focus();
+          }}
+          visible={mounted && !showIntro}
         />
         <div
           className={cn(
-            "absolute mt-16 flex w-full justify-center opacity-0 transition-opacity duration-300",
-            phase === "running" && "opacity-100",
-            isPaused && "opacity-10"
+            "pointer-events-none flex flex-col items-center",
+            showIntro
+              ? "fixed inset-x-0 top-10 bottom-14 gap-4 px-4 sm:top-14"
+              : cn(
+                  "relative w-full",
+                  keyboardView !== "off" ? "mt-16" : "mt-10"
+                )
           )}
-          data-testid="live-keyboard-wrap"
         >
-          <KeyboardHeatmap
-            activeKeys={activeKeys}
-            wrongKeys={wrongKeys}
-            label="live typing keyboard"
-            variant="live"
-            classProps={{
-              className: "opacity-80",
-            }}
+          {showIntro && (
+            <h1 className="text-signal flex items-center gap-[0.15em] font-mono text-5xl font-bold tracking-tight sm:text-7xl">
+              <RushMark size="1em" />
+              RUSH
+            </h1>
+          )}
+          <KeyboardOptions
+            visible={phase === "idle" && !isPaused}
+            intro={showIntro}
           />
+          <div
+            className={cn(
+              "flex w-full justify-center opacity-0 transition-opacity duration-300",
+              showIntro && "pointer-events-auto min-h-0 flex-1",
+              keyboardVisible && "opacity-100",
+              isPaused && "opacity-10"
+            )}
+            data-testid="live-keyboard-wrap"
+          >
+            {keyboardView !== "off" && (
+              <KeyboardStage
+                intro={showIntro}
+                activeKeys={activeKeys}
+                wrongKeys={wrongKeys}
+              />
+            )}
+          </div>
+          {showIntro && (
+            <div className="flex flex-col items-center gap-2 font-mono text-xs">
+              <button
+                type="button"
+                onClick={dismissIntro}
+                className="text-text-muted hover:text-text-primary pointer-events-auto animate-pulse cursor-pointer"
+              >
+                press{" "}
+                <kbd className="border-line text-text-primary rounded border px-1.5 py-0.5">
+                  enter
+                </kbd>{" "}
+                to start
+              </button>
+              <span className="text-line hidden sm:block">
+                drag to rotate · scroll to zoom · double-click to reset
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </div>

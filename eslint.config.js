@@ -12,7 +12,7 @@ if (typeof globalThis.structuredClone !== "function") {
 }
 
 export default defineConfig([
-  globalIgnores(["dist", "src/components/ui/**"]),
+  globalIgnores(["dist", "src/components/ui/**", ".superpowers"]),
   {
     files: ["vite.config.js"],
     languageOptions: {

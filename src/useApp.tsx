@@ -8,6 +8,7 @@ import type { VisualMode } from "./store/settings/ISettingsStore";
 import useSettingsStore from "./store/settings/settingsStore";
 import useTypingStore from "./store/typing/typingStore";
 import { calcStats } from "./utils/calcStats";
+import { comboTier } from "./utils/comboTier";
 import type { Language } from "./utils/generateWords";
 import { getRandomQuote, quoteToWords } from "./utils/quotes";
 
@@ -49,7 +50,6 @@ const useApp = () => {
   const suddenDeath = useSettingsStore((s) => s.suddenDeath);
   const saveResult = useSettingsStore((s) => s.saveResult);
   const toggleMute = useSettingsStore((s) => s.toggleMute);
-  const muted = useSettingsStore((s) => s.muted);
 
   const setTyping = useTypingStore((s) => s.setState);
   const words = useTypingStore((s) => s.words);
@@ -63,7 +63,7 @@ const useApp = () => {
   const getElapsed = useCallback(() => elapsedRef.current, []);
 
   const { generateWithOptions } = usePunctuation();
-  const { playClick, playError, playComplete } = useSound(muted);
+  const { correctChar, error, complete } = useSound();
 
   /*======================== Queries ========================*/
 
@@ -78,13 +78,17 @@ const useApp = () => {
       (result: TestResult) => {
         setTyping("testResult", result);
         setTyping("view", "results");
-        playComplete();
-        saveResult(result, lang);
+        complete();
+        const newlyUnlocked = saveResult(result, lang);
+        setTyping("lastUnlocked", newlyUnlocked);
       },
-      [playComplete, saveResult, lang, setTyping]
+      [complete, saveResult, lang, setTyping]
     ),
-    onCorrectChar: playClick,
-    onWordError: playError,
+    onCorrectChar: useCallback(
+      (combo: number) => correctChar(comboTier(combo)),
+      [correctChar]
+    ),
+    onWordError: error,
   });
 
   const { elapsed, remaining } = useTimer({
@@ -166,6 +170,7 @@ const useApp = () => {
 
   const handleRetry = useCallback(() => {
     setTyping("view", "typing");
+    setTyping("lastUnlocked", []);
     handleReset(words);
   }, [words, handleReset, setTyping]);
 
@@ -179,6 +184,7 @@ const useApp = () => {
     setTyping("words", newWords);
     setTyping("quoteAuthor", qa);
     setTyping("view", "typing");
+    setTyping("lastUnlocked", []);
     handleReset(newWords);
   }, [visualMode, duration, lang, generateWithOptions, handleReset, setTyping]);
 
